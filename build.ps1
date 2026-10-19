@@ -8,14 +8,8 @@ if (-not (Test-Path $OutputDir)) {
     New-Item -ItemType Directory -Path $OutputDir -Force | Out-Null
 }
 
-# Pandoc の存在確認
-$pandoc = Get-Command pandoc -ErrorAction SilentlyContinue
-if (-not $pandoc) {
-    Write-Warning "Pandoc がシステムに見つかりません。"
-    Write-Host "ローカルでビルドする場合は、管理者 PowerShell で以下を実行してインストールしてください：" -ForegroundColor Yellow
-    Write-Host "  winget install JohnMacFarlane.Pandoc" -ForegroundColor Cyan
-    Write-Host "また、GitHub に push すると GitHub Actions CI で自動ビルドされます。" -ForegroundColor Green
-    exit 1
+if (Test-Path "$env:LOCALAPPDATA\Pandoc\pandoc.exe") {
+    $env:Path = "$env:LOCALAPPDATA\Pandoc;" + $env:Path
 }
 
 $srcFiles = @(
@@ -28,7 +22,6 @@ $srcFiles = @(
     "src\06_conclusion.md"
 )
 
-# ファイル存在チェック
 foreach ($f in $srcFiles) {
     if (-not (Test-Path $f)) {
         Write-Error "ソースファイルが見つかりません: $f"
@@ -38,18 +31,14 @@ foreach ($f in $srcFiles) {
 
 Write-Host "Pandoc ビルドを開始します..." -ForegroundColor Cyan
 
-$pandocArgs = @(
-    $srcFiles
-    "--from=markdown+east_asian_line_breaks+table_captions"
-    "--to=docx"
-    "--output=$OutputFile"
-    "--reference-doc=templates\ipsj_sig.docx"
-    "--citeproc"
-    "--bibliography=bib\references.bib"
-    "--csl=bib\ipsj.csl"
-)
+$pandocArgs = @()
+$pandocArgs += $srcFiles
+$pandocArgs += "--from=markdown+east_asian_line_breaks+table_captions"
+$pandocArgs += "--to=docx"
+$pandocArgs += "--output=$OutputFile"
+$pandocArgs += "--reference-doc=templates\ipsj_sig.docx"
 
-# pandoc-crossref が利用可能か確認
+# 重要: pandoc-crossref は citeproc よりも前に配置すること
 $crossref = Get-Command pandoc-crossref -ErrorAction SilentlyContinue
 if ($crossref) {
     $pandocArgs += "--filter=pandoc-crossref"
@@ -57,9 +46,15 @@ if ($crossref) {
     $pandocArgs += "crossrefYaml=config\crossref_config.yaml"
     $pandocArgs += "-M"
     $pandocArgs += "autoEqnLabels=true"
+    $pandocArgs += "-M"
+    $pandocArgs += "codeBlockCaptions=true"
 } else {
     Write-Warning "pandoc-crossref フィルタが見つからないため、標準機能のみでビルドします。"
 }
+
+$pandocArgs += "--citeproc"
+$pandocArgs += "--bibliography=bib\references.bib"
+$pandocArgs += "--csl=bib\ipsj.csl"
 
 & pandoc @pandocArgs
 

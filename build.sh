@@ -23,21 +23,25 @@ PANDOC_ARGS=(
     --to=docx
     --output="${OUTPUT_FILE}"
     --reference-doc="templates/ipsj_sig.docx"
-    --citeproc
-    --bibliography="bib/references.bib"
-    --csl="bib/ipsj.csl"
 )
 
-# pandoc-crossref が存在する場合は追加
+# 重要: pandoc-crossref は citeproc よりも前に配置すること
 if command -v pandoc-crossref &> /dev/null; then
     PANDOC_ARGS+=(
         --filter=pandoc-crossref
         -M crossrefYaml="config/crossref_config.yaml"
         -M autoEqnLabels=true
+        -M codeBlockCaptions=true
     )
 else
     echo "[WARNING] pandoc-crossref が見つからないため、標準機能のみでビルドします。"
 fi
+
+PANDOC_ARGS+=(
+    --citeproc
+    --bibliography="bib/references.bib"
+    --csl="bib/ipsj.csl"
+)
 
 pandoc "${PANDOC_ARGS[@]}"
 
