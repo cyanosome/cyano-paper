@@ -1,0 +1,18 @@
+# pandoc-crossref 日本語設定
+figureTitle: "図"
+tableTitle: "表"
+figPrefix:
+  - "図"
+tblPrefix:
+  - "表"
+eqnPrefix:
+  - "式"
+secPrefix:
+  - "第"
+chapters: false
+autoSectionLabels: true
+autoEqnLabels: true
+linkReferences: true
+nameInLink: true
+codeBlockCaptions: true
+listings: true

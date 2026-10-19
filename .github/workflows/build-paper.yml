@@ -1,0 +1,51 @@
+name: Build Paper Draft (.docx)
+
+on:
+  push:
+    branches: [ main, master ]
+  pull_request:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+jobs:
+  build:
+    name: Pandoc Build
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Install System Dependencies & Japanese Fonts
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y wget fonts-ipaexfont fonts-noto-cjk
+
+      - name: Install Pandoc & pandoc-crossref
+        run: |
+          PANDOC_VER="3.1.11.1"
+          echo "Installing Pandoc ${PANDOC_VER}..."
+          wget -q https://github.com/jgm/pandoc/releases/download/${PANDOC_VER}/pandoc-${PANDOC_VER}-1-amd64.deb
+          sudo dpkg -i pandoc-${PANDOC_VER}-1-amd64.deb
+          rm pandoc-${PANDOC_VER}-1-amd64.deb
+
+          CROSSREF_VER="v0.3.17.1"
+          echo "Installing pandoc-crossref ${CROSSREF_VER}..."
+          wget -q https://github.com/lierdakil/pandoc-crossref/releases/download/${CROSSREF_VER}/pandoc-crossref-Linux.tar.xz
+          tar -xf pandoc-crossref-Linux.tar.xz
+          sudo mv pandoc-crossref /usr/local/bin/
+          rm pandoc-crossref-Linux.tar.xz
+
+          pandoc --version
+          pandoc-crossref --version
+
+      - name: Run Build Script
+        run: |
+          chmod +x build.sh
+          ./build.sh
+
+      - name: Upload Paper Draft Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: paper_draft_docx
+          path: dist/paper_draft.docx
+          retention-days: 30

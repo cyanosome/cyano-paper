@@ -1,0 +1,38 @@
+# 論文投稿先ターゲット設定 (Target Configuration)
+# 別の学会に投稿する場合は、この設定ファイルを更新することで全体の挙動を切り替えます。
+
+target:
+  society: "IPSJ"
+  event: "第184回 データベースシステム研究会 (SIG-DBS) / 第165回 情報基礎とアクセス技術研究会 (SIG-IFAT) 合同研究会"
+  official_url: "https://www.ipsj.or.jp/kenkyukai/event/dbs184ifat165.html"
+  submission_deadline: "2026-11-13T23:59:00+09:00"
+  conference_date: "2026-12-18 / 2026-12-19"
+
+format_constraints:
+  max_pages: 6               # 厳格な最大ページ数上限（DBS/IFAT規定: 6ページ以内）
+  target_pages: 5.5          # 推奨目標ページ数（レイアウトのブレによる超過を防止）
+  target_chars_total: 10000  # 本文の目安文字数（図表込みで約9,000〜11,000字）
+  page_budget:
+    abstract: 0.5            # 要旨・キーワード・タイトル枠
+    introduction: 1.0        # 第1章: はじめに
+    related_work: 0.8        # 第2章: 関連研究
+    proposed_method: 1.5     # 第3章: 提案手法（中核）
+    implementation: 0.7      # 第4章: 実装
+    evaluation: 1.5          # 第5章: 実験と考察（図表含む）
+    conclusion: 0.5          # 第6章: おわりに・今後の課題
+
+build_assets:
+  reference_docx: "templates/ipsj_sig.docx"
+  csl: "bib/ipsj.csl"
+  bibliography: "bib/references.bib"
+  crossref_yaml: "config/crossref_config.yaml"
+
+# 他学会（IEICE等）へ切り替える場合のテンプレート構成例:
+# target:
+#   society: "IEICE"
+#   event: "電子情報通信学会 データ工学研究会 (DE)"
+# format_constraints:
+#   max_pages: 8
+# build_assets:
+#   reference_docx: "templates/ieice_sig.docx"
+#   csl: "bib/ieice.csl"

@@ -1,0 +1,69 @@
+<?xml version="1.0" encoding="utf-8"?>
+<style xmlns="http://purl.org/net/xbiblio/csl" class="in-text" version="1.0" demote-non-dropping-particle="sort-only" default-locale="en-US">
+  <info>
+    <title>Institute of Electronics, Information and Communication Engineers (IEICE)</title>
+    <id>http://www.zotero.org/styles/ieice-transactions</id>
+    <link href="http://www.zotero.org/styles/ieice-transactions" rel="self"/>
+    <author>
+      <name>Antigravity Academic</name>
+    </author>
+    <category citation-format="numeric"/>
+    <category field="engineering"/>
+    <category field="communications"/>
+    <updated>2026-10-19T00:00:00+00:00</updated>
+  </info>
+  <macro name="author">
+    <names variable="author">
+      <name initialize-with=". " delimiter=", " and="text"/>
+      <substitute>
+        <names variable="editor"/>
+        <text variable="title"/>
+      </substitute>
+    </names>
+  </macro>
+  <macro name="title">
+    <text variable="title" quotes="true"/>
+  </macro>
+  <macro name="year-date">
+    <date variable="issued">
+      <date-part name="year"/>
+    </date>
+  </macro>
+  <citation collapse="citation-number">
+    <sort>
+      <key variable="citation-number"/>
+    </sort>
+    <layout prefix="[" suffix="]" delimiter=", ">
+      <text variable="citation-number"/>
+    </layout>
+  </citation>
+  <bibliography entry-spacing="0" second-field-align="flush">
+    <layout>
+      <text variable="citation-number" prefix="[" suffix="] "/>
+      <text macro="author" suffix=", "/>
+      <text macro="title" suffix=", "/>
+      <choose>
+        <if type="article-journal article-magazine" match="any">
+          <text variable="container-title" font-style="italic" suffix=", "/>
+          <text variable="volume" prefix="vol. " suffix=", "/>
+          <text variable="issue" prefix="no. " suffix=", "/>
+          <text variable="page" prefix="pp. " suffix=", "/>
+          <text macro="year-date" suffix="."/>
+        </if>
+        <else-if type="paper-conference" match="any">
+          <text variable="container-title" font-style="italic" prefix="Proc. " suffix=", "/>
+          <text variable="page" prefix="pp. " suffix=", "/>
+          <text macro="year-date" suffix="."/>
+        </else-if>
+        <else-if type="book" match="any">
+          <text variable="publisher" suffix=", "/>
+          <text macro="year-date" suffix="."/>
+        </else-if>
+        <else>
+          <text variable="container-title" suffix=", "/>
+          <text macro="year-date" suffix="."/>
+        </else>
+      </choose>
+    </layout>
+  </bibliography>
+</style>
