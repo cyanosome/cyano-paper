@@ -21,8 +21,10 @@
 reserach_course_navi/
 ├── .gitignore                      # Git除外設定（dist/、キャッシュ等）
 ├── README.md                       # 本ドキュメント
-├── build.ps1                       # Windowsローカル用 Pandoc ビルドスクリプト
-├── build.sh                        # Linux/CI用 Pandoc ビルドスクリプト
+├── build.ps1                       # Windowsローカル用 Pandoc ビルドスクリプト (本番原稿)
+├── build.sh                        # Linux/CI用 Pandoc ビルドスクリプト (本番原稿)
+├── build_sample.ps1                # Windowsローカル用 Pandoc ビルドスクリプト (サンプル原稿)
+├── build_sample.sh                 # Linux/CI用 Pandoc ビルドスクリプト (サンプル原稿)
 │
 ├── .github/workflows/
 │   └── build-paper.yml             # GitHub Actions CI（プッシュ時にWord自動生成）
@@ -40,7 +42,7 @@ reserach_course_navi/
 │   ├── research_context.md         # 単一真実源（研究概要・3大貢献・用語統一集）
 │   └── task_board.md               # 執筆カンバン・章排他制御ボード
 │
-├── src/                            # 章別ソースMarkdown（全6章＋要旨）
+├── src/                            # 本番用：章別ソースMarkdown（全6章＋要旨）
 │   ├── 00_abstract.md              # アブストラクト（目標0.5P）
 │   ├── 01_introduction.md          # 第1章：はじめに（目標1.0P）
 │   ├── 02_related_work.md          # 第2章：関連研究（目標0.8P）
@@ -49,7 +51,18 @@ reserach_course_navi/
 │   ├── 05_evaluation.md            # 第5章：実験と考察（目標1.5P・ダミーデータ駆動）
 │   └── 06_conclusion.md            # 第6章：おわりに（目標0.5P）
 │
-├── assets/                         # 図表画像ディレクトリ（.gitkeep）
+├── sample_src/                     # 検証用：学術要素完全網羅サンプル原稿（リファレンス）
+│   ├── 00_abstract.md              # 日英アブストラクト
+│   ├── 01_introduction.md          # 脚注付きはじめに
+│   ├── 02_related_work.md          # 比較表付き関連研究
+│   ├── 03_proposed_method.md       # 図・数式・定義付き提案手法
+│   ├── 04_implementation.md        # 疑似コード付き実装
+│   ├── 05_evaluation.md            # 複数図表付き実験と考察
+│   ├── 06_conclusion.md            # おわりに
+│   ├── 07_acknowledgements.md      # 謝辞
+│   └── 08_appendix.md              # 付録（数理モデル証明）
+│
+├── assets/                         # 図表画像ディレクトリ
 ├── bib/
 │   ├── references.bib              # BibTeX データベース
 │   ├── ipsj.csl                    # 情報処理学会用 引用スタイル
@@ -58,6 +71,7 @@ reserach_course_navi/
 └── templates/
     ├── sig-ms2023.dot              # 学会公式Wordテンプレート（原本）
     ├── ipsj_sig.docx               # Pandoc用 Reference Docx（Word変換済）
+    ├── customize_reference_docx.ps1# Reference Docx スタイルカスタマイズスクリプト
     └── convert_dot_to_docx.ps1     # テンプレート変換スクリプト
 ```
 
@@ -94,11 +108,30 @@ reserach_course_navi/
   3. 最下部の **「Artifacts」** から `paper_draft_docx` をダウンロード（Wordファイルが同梱されています）。
 
 ### 方法B: Windowsローカルでのビルド
-ローカルマシンに Pandoc がインストールされている場合、以下のPowerShellスクリプトで即座にビルドできます：
+ローカルマシン（Pandoc + pandoc-crossref 導入済み）で即座に Word 原稿を生成できます。
+
+#### 1. 今すぐ1回だけ実行する場合（推奨・設定変更不要）
+PowerShell の実行ポリシー制限（`スクリプトの実行が無効` エラー）を一時的に迂回して安全にビルドします：
+
 ```powershell
-.\build.ps1
+# サンプル原稿（全学術要素の検証原稿）のビルド -> dist/sample_draft.docx
+powershell -ExecutionPolicy Bypass -File .\build_sample.ps1
+
+# 本番原稿（src/ 配下の論文原稿）のビルド -> dist/paper_draft.docx
+powershell -ExecutionPolicy Bypass -File .\build.ps1
 ```
-※Pandoc が未インストールの場合は `winget install JohnMacFarlane.Pandoc` で導入可能です。成果物は `dist/paper_draft.docx` に出力されます。
+
+#### 2. 今後ずっと直接コマンドで動かせるようにする場合
+現在のユーザーに対してローカルスクリプトの実行を恒久的に許可します（管理者権限不要）：
+
+```powershell
+Set-ExecutionPolicy -Scope CurrentUser -ExecutionPolicy RemoteSigned
+```
+許可後は、以下のように直接実行できるようになります：
+```powershell
+.\build_sample.ps1   # サンプル原稿のビルド
+.\build.ps1          # 本番原稿のビルド
+```
 
 ---
 
