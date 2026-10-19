@@ -1,0 +1,44 @@
+#!/bin/bash
+set -e
+
+OUTPUT_DIR="dist"
+OUTPUT_FILE="${OUTPUT_DIR}/paper_draft.docx"
+mkdir -p "${OUTPUT_DIR}"
+
+SRC_FILES=(
+    "src/00_abstract.md"
+    "src/01_introduction.md"
+    "src/02_related_work.md"
+    "src/03_proposed_method.md"
+    "src/04_implementation.md"
+    "src/05_evaluation.md"
+    "src/06_conclusion.md"
+)
+
+echo "Pandoc ビルドを開始します..."
+
+PANDOC_ARGS=(
+    "${SRC_FILES[@]}"
+    --from=markdown+east_asian_line_breaks+table_captions
+    --to=docx
+    --output="${OUTPUT_FILE}"
+    --reference-doc="templates/ipsj_sig.docx"
+    --citeproc
+    --bibliography="bib/references.bib"
+    --csl="bib/ipsj.csl"
+)
+
+# pandoc-crossref が存在する場合は追加
+if command -v pandoc-crossref &> /dev/null; then
+    PANDOC_ARGS+=(
+        --filter=pandoc-crossref
+        -M crossrefYaml="config/crossref_config.yaml"
+        -M autoEqnLabels=true
+    )
+else
+    echo "[WARNING] pandoc-crossref が見つからないため、標準機能のみでビルドします。"
+fi
+
+pandoc "${PANDOC_ARGS[@]}"
+
+echo "ビルド成功！ 成果物: ${OUTPUT_FILE}"

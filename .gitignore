@@ -1,0 +1,16 @@
+# ビルド成果物（Wordドラフト等）
+dist/
+*.docx
+!templates/*.docx
+
+# Obsidian 内部キャッシュ・ワークスペース
+.obsidian/workspace*
+.obsidian/cache/
+
+# OS生成ファイル・Word一時ファイル
+Thumbs.db
+Desktop.ini
+~$*.docx
+~$*.dot
+*.tmp
+*.log
