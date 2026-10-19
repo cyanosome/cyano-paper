@@ -10,10 +10,11 @@ on:
 jobs:
   build:
     name: Pandoc Build
-    runs-on: ubuntu-latest
+    # OSを明示的に固定し、ubuntu-latestの移行による予期せぬ環境破壊を防止
+    runs-on: ubuntu-24.04
     steps:
       - name: Checkout Repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Install System Dependencies & Japanese Fonts
         run: |
@@ -38,14 +39,23 @@ jobs:
           pandoc --version
           pandoc-crossref --version
 
-      - name: Run Build Script
+      - name: Build Paper Draft (src/)
         run: |
           chmod +x build.sh
           ./build.sh
 
+      - name: Build Sample Draft (sample_src/)
+        run: |
+          if [ -f "build_sample.sh" ]; then
+            chmod +x build_sample.sh
+            ./build_sample.sh
+          fi
+
       - name: Upload Paper Draft Artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
-          name: paper_draft_docx
-          path: dist/paper_draft.docx
+          name: paper_drafts_docx
+          path: |
+            dist/paper_draft.docx
+            dist/sample_draft.docx
           retention-days: 30
