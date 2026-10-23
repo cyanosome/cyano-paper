@@ -1,0 +1,39 @@
+# ドキュメントポータル (Documentation Index)
+
+本ディレクトリは、論文自動作成・協調執筆システム（`cyano-paper` / `reserch_course_navi`）の設計書、開発ロードマップ、意思決定記録（ADR）、および運用ガバナンスルールを体系的に管理するポータルです。
+
+---
+
+## 1. ドキュメント体系一覧
+
+| ドキュメント | 概要 | 主な対象読者 |
+| :--- | :--- | :--- |
+| **[architecture.md](architecture.md)** | **システムアーキテクチャ概要**<br>Pandocパイプライン、コンポーネント構成、データフロー、設定ファイル連携、Mermaid構成図 | 全体設計者・エージェント |
+| **[roadmap.md](roadmap.md)** | **研究・開発ロードマップ**<br>2026年11月13日締切に向けたPhase 0〜Phase 5のマイルストーン、各章の執筆タスク、期日目安 | 執筆者・進捗管理者 |
+| **[governance.md](governance.md)** | **運用ガバナンスと記録プロトコル**<br>更新精度を高める「3層記録方式」、ページバジェット（6P）管理基準、更新時チェックリスト | 全員（執筆・改訂時必読） |
+| **[research_paper_agent_design.md](research_paper_agent_design.md)** | **LLMマルチエージェント・学術執筆理論設計書**<br>The AI Scientist, STORM, PaperQA2, AutoSurvey 等のフレームワーク構造分析と最重要設計判断 | 上級アーキテクト・研究開発 |
+| **[adr/README.md](adr/README.md)** | **Architecture Decision Records (ADR)**<br>設計上の重要決定事項（パイプライン選定、執筆順序、CI固定、SSOT管理など）の記録一覧 | アーキテクト・エージェント |
+
+---
+
+## 2. 執筆・改訂時の参照フロー
+
+```mermaid
+flowchart TD
+    Start["原稿の執筆・システム更新を開始"] --> CheckRoadmap["1. roadmap.md で現在のフェーズ・期日を確認"]
+    CheckRoadmap --> CheckGov["2. governance.md で記録プロトコルとバジェットを確認"]
+    CheckGov --> LockTask["3. context/task_board.md で章をロック (In Progress)"]
+    LockTask --> CheckSSOT["4. context/research_context.md (SSOT) の用語・方針を参照"]
+    CheckSSOT --> Work["5. 原稿執筆 / スクリプト改訂"]
+    Work --> Audit["6. audit_paper.ps1 で文字数・バジェットを監査"]
+    Audit --> Checklist["7. governance.md のチェックリストで検証"]
+    Checklist --> Commit["8. CHANGELOG.md 記録 & Git コミット (Conventional Commits)"]
+    Commit --> BuildCI["9. GitHub Actions CI で Word 自動生成確認"]
+```
+
+---
+
+## 3. 保守・改訂ルール
+
+- **ドキュメントの鮮度維持**: システム構成や執筆フェーズが進んだ際は、関連するドキュメント（`architecture.md` や `roadmap.md`）を即座に更新してください。
+- **アーキテクチャの意思決定**: 方針転換を行う際は、口頭やコミットコメントで済ませず、必ず `docs/adr/template.md` を用いて ADR を追加してください。
