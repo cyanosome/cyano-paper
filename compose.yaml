@@ -1,0 +1,9 @@
+services:
+  pandoc:
+    build:
+      context: .
+      dockerfile: docker/pandoc/Dockerfile
+    container_name: cyano_pandoc
+    volumes:
+      - .:/workspace
+    working_dir: /workspace

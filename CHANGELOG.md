@@ -29,11 +29,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - `scripts/validate_mermaid.py`: Markdownドキュメント内のMermaid図を決定論的ルールで走査・検証するCLI静的リンターを配備。
   - `scripts/legacy/audit_paper.ps1`: 各章の文字数、行数、目標バジェット達成度、相互参照整合性をワンクリックで診断・記録する監査スクリプトを新規作成（scripts/legacy/ へ移行）。
 - **Directory Structure & Placeholders**:
-  - `docker/pandoc/`, `docker/mcp-hub/`: コンテナDockerfile用ディレクトリ新設 (`.gitkeep`)。
+  - `docker/mcp-hub/`: コンテナDockerfile用ディレクトリ新設 (`.gitkeep`)。
   - `services/mcp_hub/tools/`: FastMCPツール実装用ディレクトリ新設 (`.gitkeep`)。
   - `orchestrator/`: 収束制御・ステートマシン実装用ディレクトリ新設 (`.gitkeep`)。
   - `agents/prompts/`: 4-Agentプロンプト・RBAC定義用ディレクトリ新設 (`.gitkeep`)。
   - `context/schema/`: SSOTデータ契約スキーマ用ディレクトリ新設 (`.gitkeep`)。
+- **Build & Containerization (Phase 2)**:
+  - `docker/pandoc/Dockerfile`: セキュリティハードニング版多段ビルド（Pandoc 3.1.11.1 + pandoc-crossref v0.3.17.1 + IPAex/Notoフォント、実測SHA256ハッシュ検証、非rootユーザー UID 1000 実行）。
+  - `docker/pandoc/entrypoint.sh`: 本番原稿（`build`）、サンプル原稿（`build-sample`）、任意引数パススルーを切り替える決定論的エントリポイント。
+  - `compose.yaml`: アプリケーション層 Compose 定義（Pandoc コンテナの単体・バッチ実行対応）。
 
 ### Changed
 - **Repository Organization**:
