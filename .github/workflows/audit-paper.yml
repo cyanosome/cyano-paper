@@ -23,6 +23,9 @@ jobs:
       - name: Set up Python
         run: uv python install
 
+      - name: Validate Core Anchor Schema
+        run: uv run python scripts/validate_anchor.py context/anchor.sample.json
+
       - name: Run Unit Tests
         run: uv run pytest -v
 

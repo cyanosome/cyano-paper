@@ -5,6 +5,7 @@ description = "Autonomous Academic Paper Co-Writing and Auditing Pipeline"
 readme = "README.md"
 requires-python = ">=3.11"
 dependencies = [
+    "jsonschema>=4.20.0",
     "pyyaml>=6.0.2",
 ]
 

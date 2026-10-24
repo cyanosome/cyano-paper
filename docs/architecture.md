@@ -207,8 +207,9 @@ reserch_course_navi/
 │
 ├── context/                       # プロジェクト単一真実源 (SSOT)
 │   ├── schema/                    # [Phase 3] SSOTデータ契約
-│   │   └── anchor.schema.json     # 不変コアアンカーの JSON Schema (ADR-0007)
-│   ├── anchor.json                # [Phase 3] 不変コア（タイトル/3大貢献/記号表）機械可読データ
+│   │   └── anchor.schema.json     # 不変コアアンカーの JSON Schema (ADR-0007 / ADR-0011)
+│   ├── anchor.sample.json         # [Phase 3] 形式確認用サンプル正本データ
+│   ├── anchor.json                # [Phase 6] 本番論文コア機械可読データ (同一スキーマ待機)
 │   ├── research_context.md        # 人間・エージェント向け総合研究文脈 (SSOT解説)
 │   └── task_board.md              # 章別排他ロック・リアルタイム進行カンバン
 │
@@ -238,7 +239,8 @@ reserch_course_navi/
 │   └── README.md                  # テンプレート抽出・更新手順
 │
 ├── scripts/                       # 決定論的ツール・監査スクリプト群
-│   ├── audit_paper.py             # [Phase 2] Python版総合監査 (文字数/学術文体/引用突合)
+│   ├── audit_paper.py             # [Phase 2/3] Python版総合監査 (文字数/学術文体/引用突合/アンカー契約)
+│   ├── validate_anchor.py         # [Phase 3] 不変コアアンカー・スキーマ/整合性バリデータ
 │   ├── validate_mermaid.py        # Mermaid静的構文リンター
 │   └── legacy/                    # [整理対象] ホスト直接実行用レガシースクリプト
 │       ├── build.ps1              # Windowsホスト用手動ビルド
@@ -247,12 +249,16 @@ reserch_course_navi/
 │       ├── build_sample.sh
 │       └── audit_paper.ps1        # 旧PowerShell版監査スクリプト
 │
+├── tests/                         # [Phase 2/3] pytest 自動テストスイート
+│   ├── test_audit_paper.py        # 論文監査・文体・引用ゲートテスト
+│   └── test_anchor_schema.py      # [Phase 3] アンカーJSON Schema・整合性テスト
+│
 ├── docs/                          # ドキュメント体系ポータル
 │   ├── README.md                  # ドキュメント全体目次
 │   ├── architecture.md            # システム全体設計書 (4層モデル・データフロー)
 │   ├── governance.md              # 運用ガバナンス・3層記録プロトコル・6P管理基準
 │   ├── roadmap.md                 # 段階的開発ロードマップ (Phase 1〜6)
-│   ├── adr/                       # 意思決定記録 (ADR-0001 〜 ADR-0010)
+│   ├── adr/                       # 意思決定記録 (ADR-0001 〜 ADR-0011)
 │   └── reports/                   # 先行研究・自律執筆アーキテクチャ調査レポート
 │
 ├── dist/                          # [gitignored] ビルド成果物出力先 (.docx, .pdf)

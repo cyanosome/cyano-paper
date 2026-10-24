@@ -80,12 +80,16 @@ flowchart LR
 
 ---
 
-### Phase 3: データ契約とMCPツールの実装
+### Phase 3: データ契約とMCPツールの実装 (進行中: 3.1完了)
 - **目的**: LLMのハルシネーションを構造的に排除するため、不変コアアンカー（SSOT）をスキーマ化し、各エージェントが必要な情報のみに最小権限でアクセスできる FastMCP ツール群を実装する。
 - **実施内容**:
-  - [ ] **不変コアアンカー (`anchor.json`) のスキーマ定義と移行 (ADR-0007)**:
-    - JSON Schema (`schema/anchor.schema.json`) の策定（論文タイトル、構造化要旨、3大貢献 C1〜C3、グローバル数式記号表）。
-    - `context/research_context.md` のコア情報を `context/anchor.json` へ移行・検証バリデータの作成。
+  - [x] **不変コアアンカー (`anchor.schema.json`) のスキーマ定義と実体化 (ADR-0007 / ADR-0011)**:
+    - JSON Schema (`context/schema/anchor.schema.json`) の策定（論文タイトル、5要素構造化要旨、3大貢献 C1〜C3、グローバル数式記号表、`additionalProperties: false` 厳格制約）。
+    - 形式確認用正本サンプルデータ (`context/anchor.sample.json`) の配置と `context/research_context.md` の同期（本番 `src/` は同一処理待機として温存）。
+    - 独立スキーマ・セマンティックバリデータ (`scripts/validate_anchor.py`) の配備。
+    - 総合論文監査スクリプト (`scripts/audit_paper.py`) へのアンカー検証統合（`--anchor-file`、BLOCKER検知）。
+    - 包括的単体テストスイート (`tests/test_anchor_schema.py` 7件全パス、全15件パス) の配備。
+    - 企画書からの対話的アンカー自律生成プロトコルと将来のAgentツール化方針の策定（ADR-0011 起票）。
   - [ ] **FastMCP サーバーの構築 (Dockerコンテナ)**:
     - **BibTeX/文献検索ツール (Literature MCP)**: `bib/references.bib` のキー検索・書誌情報検証。
     - **SQLite実測値参照ツール (Metrics MCP / ADR-0008)**: 実験ログ（SQLite/CSV）への読取専用クエリ、数値裏付け検証。
@@ -96,9 +100,9 @@ flowchart LR
   - [ ] **Traefik 経由での MCP Streamable HTTP (SSE) 疎通確認**:
     - 各MCPエンドポイント（例: `http://localhost:8080/mcp/*`）のSSE通信確認。
 - **Exit Criteria (達成基準)**:
-  - `anchor.json` がスキーマ検証をパスし、不正な変更を機械的に拒絶できること。
-  - Aider型差分パッチエンジンが意図しない不一致を検知して安全にロールバックできること。
-  - Traefik経由で全MCPエンドポイントが正常応答すること。
+  - [x] `anchor.sample.json` がスキーマ検証をパスし、不正な変更（追加キー・制約違反・記号重複）を機械的に拒絶できること。
+  - [ ] Aider型差分パッチエンジンが意図しない不一致を検知して安全にロールバックできること。
+  - [ ] Traefik経由で全MCPエンドポイントが正常応答すること。
 
 ---
 

@@ -22,6 +22,20 @@ def temp_workspace(tmp_path: Path):
     config_dir = workspace / "config"
     config_dir.mkdir()
 
+    context_dir = workspace / "context"
+    context_dir.mkdir()
+    schema_dir = context_dir / "schema"
+    schema_dir.mkdir()
+
+    # context/schema/anchor.schema.json & anchor.sample.json を本番からコピー
+    real_repo = Path(__file__).resolve().parent.parent
+    real_schema = real_repo / "context" / "schema" / "anchor.schema.json"
+    real_anchor = real_repo / "context" / "anchor.sample.json"
+    if real_schema.exists():
+        (schema_dir / "anchor.schema.json").write_text(real_schema.read_text(encoding="utf-8"), encoding="utf-8")
+    if real_anchor.exists():
+        (context_dir / "anchor.sample.json").write_text(real_anchor.read_text(encoding="utf-8"), encoding="utf-8")
+
     # bib/references.bib
     bib_content = """
 @article{valid2026,
