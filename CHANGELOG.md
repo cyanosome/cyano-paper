@@ -19,7 +19,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - `docs/adr/0002-inside-out-writing-and-task-lock.md`: Inside-Out執筆順序とTask Board排他制御の採用決定。
   - `docs/adr/0003-pin-github-actions-ubuntu2404-runner.md`: GitHub Actions CI環境におけるUbuntu 24.04およびツールバージョン固定決定。
   - `docs/adr/0004-ssot-context-and-terminology-governance.md`: research_context.mdによる単一真実源管理と用語統制ルールの採用決定。
+  - `docs/adr/0005-4-agent-architecture-and-mcp-infrastructure.md`: 4-Agent役割分離構成およびTraefik/DockerによるMCPインフラ導入方針の採用決定。
+  - `docs/adr/0006-academic-rewrite-rules-and-citation-verification.md`: 客観的学術表現リライト規則（Rule R1〜R3）の採用と引用キー実在性検査の決定。
+  - `docs/adr/0007-immutable-core-anchor-and-triangular-alignment.md`: 不変コアアンカー（anchor.json）スキーマの定義と三角論理突合プロトコルの採用決定。
+  - `docs/adr/0008-empirical-grounding-and-threats-to-validity.md`: 実験数値捏造防止と「妥当性への脅威」必須配置の提案（Proposed）。
+  - `docs/adr/0009-severity-score-and-area-chair-calibration.md`: 重大度欠陥スコア U(t) と最大反復回数（T_max=3）によるArea Chair強制裁定プロトコルの提案（Proposed）。
+  - `docs/adr/0010-aider-search-replace-patching-and-git-rollback.md`: Aider互換SEARCH/REPLACE差分パッチ編集とGit自動ロールバック機構の提案（Proposed）。
 - **Tooling**:
+  - `scripts/validate_mermaid.py`: Markdownドキュメント内のMermaid図を決定論的ルールで走査・検証するCLI静的リンターを配備。
   - `audit_paper.ps1`: 各章の文字数、行数、目標バジェット達成度、相互参照整合性をワンクリックで診断・記録する監査スクリプトを新規作成。
 
 ---
