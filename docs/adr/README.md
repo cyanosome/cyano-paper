@@ -62,3 +62,9 @@ docs/adr/XXXX-kebab-case-title.md
 | [0002](0002-inside-out-writing-and-task-lock.md) | Inside-Out執筆戦略とカンバン式排他制御（Task Board）の採用 | **Accepted** | 2026-10-23 | コア（手法・実験）先行の執筆順序とファイルロック協調 |
 | [0003](0003-pin-github-actions-ubuntu2404-runner.md) | GitHub Actions CI環境におけるUbuntu 24.04およびツールバージョンの明示的固定 | **Accepted** | 2026-10-23 | CI環境の非互換破壊防止とPandoc/crossrefの安定性確保 |
 | [0004](0004-ssot-context-and-terminology-governance.md) | research_context.md による単一真実源（SSOT）と用語統制ルールの採用 | **Accepted** | 2026-10-23 | 表記揺れ・過大主張・コンテキスト爆発を防ぐ統制手法 |
+| [0005](0005-4-agent-architecture-and-mcp-infrastructure.md) | 4-Agent役割分離アーキテクチャおよびTraefik/DockerによるMCPインフラ導入方針の採用 | **Accepted** | 2026-10-24 | 4専門エージェント分離、最小権限RBAC、Traefikパスルーティング基盤 |
+| [0006](0006-academic-rewrite-rules-and-citation-verification.md) | 客観的学術表現リライト規則（Rule R1〜R3）の採用と引用キー実在性検査 | **Accepted** | 2026-10-24 | 主観・感情表現排除、定量的数値化、未解決引用[?]の機械的ブロック |
+| [0007](0007-immutable-core-anchor-and-triangular-alignment.md) | 不変コアアンカー（anchor.json）スキーマの定義と三角論理突合プロトコルの採用 | **Accepted** | 2026-10-24 | 3大貢献・記号表のスキーマ化、1章↔5章↔6章の三角論理突合プロトコル |
+| [0008](0008-empirical-grounding-and-threats-to-validity.md) | 実験数値の捏造防止（Zero-Hallucination）と「妥当性への脅威」必須配置 | **Proposed** | 2026-10-24 | 実測DB完全一致、妥当性への脅威（内的・外的・構成概念・統計的）4部構成 |
+| [0009](0009-severity-score-and-area-chair-calibration.md) | 重大度欠陥スコア U(t) と最大反復回数（T_max=3）によるArea Chair強制裁定 | **Proposed** | 2026-10-24 | 修正無限ループ防止、欠陥スコア単調減少、振動検知、Scope Calibration |
+| [0010](0010-aider-search-replace-patching-and-git-rollback.md) | Aider互換SEARCH/REPLACE差分パッチ編集とGit自動ロールバック機構の採用 | **Proposed** | 2026-10-24 | 文脈省略事故のゼロ化、一意完全一致差分適用、git revert自動復元 |
