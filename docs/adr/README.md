@@ -68,3 +68,4 @@ docs/adr/XXXX-kebab-case-title.md
 | [0008](0008-empirical-grounding-and-threats-to-validity.md) | 実験数値の捏造防止（Zero-Hallucination）と「妥当性への脅威」必須配置 | **Proposed** | 2026-10-24 | 実測DB完全一致、妥当性への脅威（内的・外的・構成概念・統計的）4部構成 |
 | [0009](0009-severity-score-and-area-chair-calibration.md) | 重大度欠陥スコア U(t) と最大反復回数（T_max=3）によるArea Chair強制裁定 | **Proposed** | 2026-10-24 | 修正無限ループ防止、欠陥スコア単調減少、振動検知、Scope Calibration |
 | [0010](0010-aider-search-replace-patching-and-git-rollback.md) | Aider互換SEARCH/REPLACE差分パッチ編集とGit自動ロールバック機構の採用 | **Proposed** | 2026-10-24 | 文脈省略事故のゼロ化、一意完全一致差分適用、git revert自動復元 |
+| [0011](0011-autonomous-anchor-generation-from-proposal.md) | 企画書・初期ドラフトからの対話的アンカー自律生成プロトコルとAgentツール化の採用方針 | **Proposed** | 2026-10-24 | 対話的アンカー抽出、スキーマ自己検証、Human-in-the-Loop承認ゲート |
