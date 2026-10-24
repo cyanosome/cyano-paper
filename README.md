@@ -119,7 +119,25 @@ reserch_course_navi/
 
 ## 4. ビルド方法
 
-### 方法A: GitHub Actions CI（推奨・環境依存なし）
+### 方法A: Docker コンテナビルド（推奨・環境完全一致）
+
+ホスト環境（PowerShell/Bash）の文字コードやバージョン差異に依存せず、CI環境（Ubuntu 24.04）と100%同一のバイナリ・フォント環境でWord原稿を決定論的に生成します：
+
+```bash
+# 初回イメージビルド
+docker compose build pandoc
+
+# 本番原稿 (src/) のビルド -> dist/paper_draft.docx
+docker compose run --rm pandoc build
+
+# サンプル原稿 (sample_src/) のビルド -> dist/sample_draft.docx
+docker compose run --rm pandoc build-sample
+
+# 任意の pandoc 引数のパススルー実行（例: バージョン確認）
+docker compose run --rm pandoc --version
+```
+
+### 方法B: GitHub Actions CI（リモート自動ビルド）
 
 本リポジトリに `git push` すると、GitHub Actions が自動起動して Ubuntu 上で Pandoc + pandoc-crossref を実行し、Word原稿を生成します。
 
@@ -128,35 +146,16 @@ reserch_course_navi/
   2. 実行されたワークフロー（`Build Paper Draft (.docx)`）をクリック。
   3. 最下部の **「Artifacts」** から `paper_drafts_docx` をダウンロード（Wordファイルが同梱されています）。
 
-### 方法B: Windowsローカルでのビルド
+### 方法C: Windowsローカル直接実行（レガシー互換）
 
-ローカルマシン（Pandoc + pandoc-crossref 導入済み）で即座に Word 原稿を生成できます。
-
-#### 1. 今すぐ1回だけ実行する場合（推奨・設定変更不要）
-
-PowerShell の実行ポリシー制限（`スクリプトの実行が無効` エラー）を一時的に迂回して安全にビルドします：
+ホストマシンに Pandoc + pandoc-crossref が直接導入されている場合、スクリプトでビルド可能です：
 
 ```powershell
-# サンプル原稿（全学術要素の検証原稿）のビルド -> dist/sample_draft.docx
+# サンプル原稿のビルド -> dist/sample_draft.docx
 powershell -ExecutionPolicy Bypass -File .\scripts\legacy\build_sample.ps1
 
-# 本番原稿（src/ 配下の論文原稿）のビルド -> dist/paper_draft.docx
+# 本番原稿のビルド -> dist/paper_draft.docx
 powershell -ExecutionPolicy Bypass -File .\scripts\legacy\build.ps1
-```
-
-#### 2. 今後ずっと直接コマンドで動かせるようにする場合
-
-現在のユーザーに対してローカルスクリプトの実行を恒久的に許可します（管理者権限不要）：
-
-```powershell
-Set-ExecutionPolicy -Scope CurrentUser -ExecutionPolicy RemoteSigned
-```
-
-許可後は、以下のように直接実行できるようになります：
-
-```powershell
-.\scripts\legacy\build_sample.ps1   # サンプル原稿のビルド
-.\scripts\legacy\build.ps1          # 本番原稿のビルド
 ```
 
 ---
