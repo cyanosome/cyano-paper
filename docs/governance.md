@@ -68,7 +68,7 @@
 | **合計** | - | - | **5.5 P (上限 6.0 P)** | **約 9,500〜11,000字** | 図表約4〜6点込み |
 
 > [!TIP]
-> 原稿の文字数とバジェット進捗は、提供されている監査スクリプト `.\scripts\legacy\audit_paper.ps1`（Phase 2以降は `python scripts/audit_paper.py`）を実行することで瞬時に集計・診断できます。
+> 原稿の文字数とバジェット進捗、未解決引用、学術禁則表現は、監査スクリプト `uv run python scripts/audit_paper.py`（またはレガシー用 `.\scripts\legacy\audit_paper.ps1`）を実行することで瞬時に集計・診断できます。
 
 ---
 
