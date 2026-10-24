@@ -41,14 +41,14 @@ jobs:
 
       - name: Build Paper Draft (src/)
         run: |
-          chmod +x build.sh
-          ./build.sh
+          chmod +x scripts/legacy/build.sh
+          ./scripts/legacy/build.sh
 
       - name: Build Sample Draft (sample_src/)
         run: |
-          if [ -f "build_sample.sh" ]; then
-            chmod +x build_sample.sh
-            ./build_sample.sh
+          if [ -f "scripts/legacy/build_sample.sh" ]; then
+            chmod +x scripts/legacy/build_sample.sh
+            ./scripts/legacy/build_sample.sh
           fi
 
       - name: Upload Paper Draft Artifact

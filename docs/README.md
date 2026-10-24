@@ -25,7 +25,7 @@ flowchart TD
     CheckGov --> LockTask["3. context/task_board.md で章をロック (In Progress)"]
     LockTask --> CheckSSOT["4. context/research_context.md (SSOT) の用語・方針を参照"]
     CheckSSOT --> Work["5. 原稿執筆 / スクリプト改訂"]
-    Work --> Audit["6. audit_paper.ps1 で文字数・バジェットを監査"]
+    Work --> Audit["6. audit_paper (Python/PS) で文字数・バジェットを監査"]
     Audit --> Checklist["7. governance.md のチェックリストで検証"]
     Checklist --> Commit["8. CHANGELOG.md 記録 & Git コミット (Conventional Commits)"]
     Commit --> BuildCI["9. GitHub Actions CI で Word 自動生成確認"]

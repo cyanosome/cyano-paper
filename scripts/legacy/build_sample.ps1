@@ -1,6 +1,10 @@
 ﻿# build_sample.ps1 - sample_src 専用 Pandoc ビルドスクリプト
 $ErrorActionPreference = "Stop"
 
+# リポジトリルートへカレントディレクトリを移動
+$RepoRoot = Resolve-Path "$PSScriptRoot\..\.."
+Set-Location $RepoRoot
+
 $OutputDir = "dist"
 $OutputFile = "$OutputDir\sample_draft.docx"
 

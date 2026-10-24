@@ -18,42 +18,40 @@
 ## 2. ディレクトリ構成
 
 ```text
-reserach_course_navi/
+reserch_course_navi/
 ├── .gitignore                      # Git除外設定（dist/、キャッシュ等）
 ├── README.md                       # 本ドキュメント
 ├── CHANGELOG.md                    # 変更履歴・更新追跡ログ (Keep a Changelog)
-├── audit_paper.ps1                 # 文字数・バジェット・ガバナンス監査スクリプト
-├── build.ps1                       # Windowsローカル用 Pandoc ビルドスクリプト (本番原稿)
-├── build.sh                        # Linux/CI用 Pandoc ビルドスクリプト (本番原稿)
-├── build_sample.ps1                # Windowsローカル用 Pandoc ビルドスクリプト (サンプル原稿)
-├── build_sample.sh                 # Linux/CI用 Pandoc ビルドスクリプト (サンプル原稿)
+├── compose.yaml                    # [Phase 2/3] アプリケーション層 Compose (Pandoc & MCP Hub)
+├── pyproject.toml                  # [Phase 2] Pythonツール・MCP・監査依存管理 (uv)
 │
 ├── .github/workflows/
-│   └── build-paper.yml             # GitHub Actions CI（プッシュ時にWord自動生成）
+│   ├── build-paper.yml             # GitHub Actions CI（プッシュ時にWord自動生成）
+│   └── audit-paper.yml             # 静的品質・引用検査CI
 │
-├── docs/                           # システム設計・運用ガバナンスドキュメント
-│   ├── README.md                   # ドキュメントポータル (全体マップ)
-│   ├── architecture.md             # システムアーキテクチャ・パイプライン詳細
-│   ├── roadmap.md                  # 研究開発ロードマップ・締切フェーズ計画
-│   ├── governance.md               # 3層記録方式・6Pバジェット監査基準
-│   └── adr/                        # Architecture Decision Records (意思決定記録)
-│       ├── README.md               # ADR一覧・運用ガイド
-│       ├── template.md             # ADR起票テンプレート
-│       ├── 0001-adopt-pandoc-word-pipeline.md
-│       ├── 0002-inside-out-writing-and-task-lock.md
-│       ├── 0003-pin-github-actions-ubuntu2404-runner.md
-│       └── 0004-ssot-context-and-terminology-governance.md
-│
-├── .antigravity/skills/            # エージェント執筆・協調規律
-│   ├── academic-style.md           # 学術文体（である調・客観表現・「提案手法」統一）
+├── .antigravity/skills/            # [IDE層] Antigravity共通執筆・構文規律スキル
+│   ├── academic-style.md           # 学術文体（Rule R1〜R3・常体・「提案手法」統一）
 │   ├── pandoc-rules.md             # 相互参照記法（@fig, @tbl, @eq, [@cite]）
-│   └── agent-coordination.md       # 排他制御（Task Board）・局所化コンテキスト
+│   └── agent-coordination.md       # Task Board 排他制御・6Pバジェット・局所化
 │
-├── config/
-│   ├── target_conf.yaml            # ターゲット学会制約（IPSJ 6P・他学会切り替え設定）
-│   └── crossref_config.yaml        # pandoc-crossref 日本語化設定
+├── proxy/                          # [Phase 2] Traefik L7 リバースプロキシ基盤
+│   ├── compose.yaml                # Traefik本体のコンテナ定義 (network: gateway)
+│   ├── traefik.yaml                # ルーティング・ログ・ダッシュボード設定
+│   └── .env.sample                 # 環境変数サンプル
 │
-├── context/
+├── docker/                         # [Phase 2] 各種バックエンドの Dockerfile 群
+│   ├── pandoc/                     # 学術組版コンテナ (Pandoc 3.x + crossref + 日本語フォント)
+│   └── mcp-hub/                    # [Phase 3] FastMCP 統合実行コンテナ
+│
+├── services/                       # [Phase 3] FastMCP サーバー実装
+│   └── mcp_hub/tools/              # 文献突合、実測値参照、Pandocビルド、差分パッチ
+│
+├── orchestrator/                   # [Phase 4] 収束制御・ステートマシンエンジン
+├── agents/                         # [Phase 5] 4-Agent 定義と権限ポリシー (RBAC)
+│
+├── context/                        # プロジェクト単一真実源 (SSOT)
+│   ├── schema/                     # [Phase 3] anchor.schema.json (SSOTデータ契約)
+│   ├── anchor.json                 # [Phase 3] 不変コア（タイトル/3大貢献/記号表）機械可読版
 │   ├── research_context.md         # 単一真実源（研究概要・3大貢献・用語統一集）
 │   └── task_board.md               # 執筆カンバン・章排他制御ボード
 │
@@ -67,27 +65,30 @@ reserach_course_navi/
 │   └── 06_conclusion.md            # 第6章：おわりに（目標0.5P）
 │
 ├── sample_src/                     # 検証用：学術要素完全網羅サンプル原稿（リファレンス）
-│   ├── 00_abstract.md              # 日英アブストラクト
-│   ├── 01_introduction.md          # 脚注付きはじめに
-│   ├── 02_related_work.md          # 比較表付き関連研究
-│   ├── 03_proposed_method.md       # 図・数式・定義付き提案手法
-│   ├── 04_implementation.md        # 疑似コード付き実装
-│   ├── 05_evaluation.md            # 複数図表付き実験と考察
-│   ├── 06_conclusion.md            # おわりに
-│   ├── 07_acknowledgements.md      # 謝辞
-│   └── 08_appendix.md              # 付録（数理モデル証明）
+│   └── 00_abstract.md 〜 08_appendix.md
 │
 ├── assets/                         # 図表画像ディレクトリ
-├── bib/
-│   ├── references.bib              # BibTeX データベース
-│   ├── ipsj.csl                    # 情報処理学会用 引用スタイル
-│   └── ieice.csl                   # 電子情報通信学会用 引用スタイル（他学会用）
+├── bib/                            # 書誌情報データベース・引用スタイル
+├── config/                         # 組版・バジェット設定
+├── templates/                      # 学会公式Wordテンプレート・Reference Docx
 │
-└── templates/
-    ├── sig-ms2023.dot              # 学会公式Wordテンプレート（原本）
-    ├── ipsj_sig.docx               # Pandoc用 Reference Docx（Word変換済）
-    ├── customize_reference_docx.ps1# Reference Docx スタイルカスタマイズスクリプト
-    └── convert_dot_to_docx.ps1     # テンプレート変換スクリプト
+├── scripts/                        # 決定論的ツール・監査スクリプト群
+│   ├── audit_paper.py              # [Phase 2] Python版総合監査 (文字数/学術文体/引用突合)
+│   ├── validate_mermaid.py         # Mermaid静的構文リンター
+│   └── legacy/                     # ホスト直接実行用レガシースクリプト
+│       ├── build.ps1               # Windowsローカル用ビルド (本番原稿)
+│       ├── build.sh                # Linux/CI用ビルド (本番原稿)
+│       ├── build_sample.ps1        # Windowsローカル用ビルド (サンプル原稿)
+│       ├── build_sample.sh         # Linux/CI用ビルド (サンプル原稿)
+│       └── audit_paper.ps1         # 旧PowerShell版監査スクリプト
+│
+└── docs/                           # システム設計・運用ガバナンスドキュメント
+    ├── README.md                   # ドキュメントポータル (全体マップ)
+    ├── architecture.md             # システムアーキテクチャ・パイプライン詳細
+    ├── roadmap.md                  # 研究開発ロードマップ・締切フェーズ計画
+    ├── governance.md               # 3層記録方式・6Pバジェット監査基準
+    ├── reports/                    # 先行研究・自律執筆アーキテクチャ調査レポート
+    └── adr/                        # Architecture Decision Records (意思決定記録)
 ```
 
 ---
@@ -137,10 +138,10 @@ PowerShell の実行ポリシー制限（`スクリプトの実行が無効` エ
 
 ```powershell
 # サンプル原稿（全学術要素の検証原稿）のビルド -> dist/sample_draft.docx
-powershell -ExecutionPolicy Bypass -File .\build_sample.ps1
+powershell -ExecutionPolicy Bypass -File .\scripts\legacy\build_sample.ps1
 
 # 本番原稿（src/ 配下の論文原稿）のビルド -> dist/paper_draft.docx
-powershell -ExecutionPolicy Bypass -File .\build.ps1
+powershell -ExecutionPolicy Bypass -File .\scripts\legacy\build.ps1
 ```
 
 #### 2. 今後ずっと直接コマンドで動かせるようにする場合
@@ -154,8 +155,8 @@ Set-ExecutionPolicy -Scope CurrentUser -ExecutionPolicy RemoteSigned
 許可後は、以下のように直接実行できるようになります：
 
 ```powershell
-.\build_sample.ps1   # サンプル原稿のビルド
-.\build.ps1          # 本番原稿のビルド
+.\scripts\legacy\build_sample.ps1   # サンプル原稿のビルド
+.\scripts\legacy\build.ps1          # 本番原稿のビルド
 ```
 
 ---
@@ -169,7 +170,7 @@ Set-ExecutionPolicy -Scope CurrentUser -ExecutionPolicy RemoteSigned
 各章の文字数や6ページ制限に対する進捗、未定義参照、禁止用語（「本システム」等）の混入を以下のスクリプトで即座に診断できます：
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File .\audit_paper.ps1
+powershell -ExecutionPolicy Bypass -File .\scripts\legacy\audit_paper.ps1
 ```
 
 ### 5.2 ドキュメント体系とADR（意思決定記録）
