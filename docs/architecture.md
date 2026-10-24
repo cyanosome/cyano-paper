@@ -308,22 +308,25 @@ flowchart TD
 
 ## 6. 完成形への段階的実装ロードマップ
 
-本システムの完成形へ向けた4フェーズの実装・移行ロードマップです。
+本システムの完成形へ向けた実装・移行ロードマップです。詳細な仕様、タスク一覧、および Exit Criteria については **[roadmap.md](roadmap.md)** を参照してください。
 
 ```mermaid
 flowchart LR
-    P0["Phase 0<br/>基盤構築<br/>(完了済)"] --> P1["Phase 1<br/>決定論的検証拡張<br/>(現在〜Week 2)"]
-    P1 --> P2["Phase 2<br/>MCP基盤 & 局所化<br/>(Week 3〜5)"]
-    P2 --> P3["Phase 3<br/>合議制査読 & 収束制御<br/>(Week 6〜8)"]
-    P3 --> P4["Phase 4<br/>自律実運用 & CI/CD<br/>(Week 9〜12)"]
+    P1["Phase 1<br/>決定論的検証基盤<br/>(完了)"] --> P2["Phase 2<br/>インフラ & コンテナ化<br/>(次期)"]
+    P2 --> P3["Phase 3<br/>データ契約 & FastMCP<br/>(予定)"]
+    P3 --> P4["Phase 4<br/>収束制御 & オーケストレーション<br/>(予定)"]
+    P4 --> P5["Phase 5<br/>4-Agent & 自律ループ検証<br/>(予定)"]
+    P5 -.-> P6["Phase 6〜<br/>本番論文執筆・投稿<br/>(詳細未決定)"]
 ```
 
 | フェーズ | 主な構築対象と技術スタック | 達成すべき Exit Criteria | 関連ADR |
 | :--- | :--- | :--- | :--- |
-| **Phase 0**<br>(完了済) | ・章別Markdown分割管理<br>・Pandoc + pandoc-crossref + Word自動組版<br>・GitHub Actions CI (Ubuntu 24.04)<br>・PowerShell監査スクリプト (`audit_paper.ps1`) | ・CLIおよびCI経由で学会準拠Word原稿が正常出力されること。<br>・文字数バジェットと未定義図表参照が機械検知できること。 | [ADR-0001](adr/0001-adopt-pandoc-word-pipeline.md)<br>[ADR-0002](adr/0002-inside-out-writing-and-task-lock.md)<br>[ADR-0003](adr/0003-pin-github-actions-ubuntu2404-runner.md)<br>[ADR-0004](adr/0004-ssot-context-and-terminology-governance.md) |
-| **Phase 1**<br>(現行拡張) | ・`audit_paper.ps1` への引用キー実在性照合の追加<br>・`academic-style.md` への主観表現客観化リライト規則拡充<br>・`research_context.md` へのグローバル数式記号表配備<br>・第5章テンプレートへの「妥当性への脅威」組み込み | ・未解決引用 `[?]` のビルド前即時ブロック。<br>・第1章貢献と第5章・第6章の三角論理突合チェックリスト運用開始。 | [ADR-0005](adr/0005-4-agent-architecture-and-mcp-infrastructure.md) (Accepted)<br>[ADR-0006](adr/0006-academic-rewrite-rules-and-citation-verification.md) (Accepted)<br>[ADR-0007](adr/0007-immutable-core-anchor-and-triangular-alignment.md) (Accepted)<br>[ADR-0008](adr/0008-empirical-grounding-and-threats-to-validity.md) (Proposed) |
-| **Phase 2**<br>(MCP基盤) | ・`textlint` MCPサーバー（`.textlintrc.json`）の配備<br>・`zotero-mcp` によるローカル書誌DB連携<br>・`@modelcontextprotocol/server-sqlite` 実験クエリ連携<br>・Aider型 SEARCH/REPLACE 差分パッチエンジンの導入 | ・入力コンテキスト長常時8,000トークン以下での章生成。<br>・textlintエラー0件での組版通過。<br>・第5章数値とSQLite実測値の100%一致。 | [ADR-0010](adr/0010-aider-search-replace-patching-and-git-rollback.md)<br>(Proposed: Aider差分パッチ & Git復元) |
-| **Phase 3**<br>(自律査読) | ・Peer Reviewer & Style Guard エージェントの実装<br>・三角論理突合アルゴリズム（1章 ↔ 5章 ↔ 6章）<br>・重大度スコア $U(t)$ と最大3反復AC強制裁定ループ | ・意図的な矛盾や架空引用を含むテスト原稿が3反復以内に自動収束・修正されること。 | [ADR-0009](adr/0009-severity-score-and-area-chair-calibration.md)<br>(Proposed: 重大度スコア & AC強制裁定) |
+| **Phase 1**<br>(完了済) | ・章別Markdown分割管理<br>・Pandoc + pandoc-crossref + Word自動組版<br>・GitHub Actions CI (Ubuntu 24.04)<br>・監査スクリプト (`audit_paper.ps1`, `scripts/validate_mermaid.py`)<br>・アーキテクチャ設計・ADR-0001〜0010策定 | ・CLIおよびCI経由で学会準拠Word原稿が正常出力されること。<br>・文字数バジェットと未定義図表参照が機械検知できること。<br>・4層アーキテクチャおよびADRが受理・起票されていること。 | [ADR-0001](adr/0001-adopt-pandoc-word-pipeline.md)〜[0010](adr/0010-aider-search-replace-patching-and-git-rollback.md) |
+| **Phase 2**<br>(次期予定) | ・Pandoc / Crossref / 日本語フォント Dockerfile<br>・Traefik による L7 リバースプロキシ Compose<br>・クロスプラットフォームPython監査スクリプト (`scripts/audit_paper.py`) | ・Docker環境から学会準拠Word原稿が正常ビルドできること。<br>・未登録引用キーおよび禁則表現の静的ブロックが動作すること。 | [ADR-0003](adr/0003-pin-github-actions-ubuntu2404-runner.md)<br>[ADR-0005](adr/0005-4-agent-architecture-and-mcp-infrastructure.md) |
+| **Phase 3**<br>(予定) | ・不変コアアンカー (`anchor.json`) スキーマ化 (SSOT)<br>・FastMCPサーバー (Dockerコンテナ)<br>・BibTeX検索, SQLite実測値参照, Pandocビルドツール<br>・Aider型 SEARCH/REPLACE 差分パッチエンジン & Gitロールバック | ・`anchor.json` のスキーマ検証によるハルシネーション遮断。<br>・第5章数値とSQLite実測値の100%一致。<br>・差分パッチ適用失敗時の安全な自動ロールバック。 | [ADR-0007](adr/0007-immutable-core-anchor-and-triangular-alignment.md)<br>[ADR-0008](adr/0008-empirical-grounding-and-threats-to-validity.md)<br>[ADR-0010](adr/0010-aider-search-replace-patching-and-git-rollback.md) |
+| **Phase 4**<br>(予定) | ・重大度スコア $U(t)$ 算出ロジック (BLOCKER/MAJOR/MINOR)<br>・三角論理突合プロトコル（第1章貢献 ↔ 第5章実測値 ↔ 第6章結言）<br>・最大3反復 ($T_{\max}=3$) オーケストレーターCLI (ステートマシン)<br>・Scope Calibration (貢献トーン引き下げ裁定) | ・意図的な矛盾や架空引用を含むテスト原稿が3反復以内に自動収束・修正されること。<br>・先祖返り・編集停滞時のAC強制裁定が動作すること。 | [ADR-0009](adr/0009-severity-score-and-area-chair-calibration.md) |
+| **Phase 5**<br>(予定) | ・4-Agent (Research, Writing, Review, Area Chair) プロンプト & RBAC定義<br>・Antigravity カスタムスキル / MCP 接続定義 (`mcp.json`)<br>・サンプル原稿による自律ループ検証 | ・4エージェントが権限を逸脱せずTraefik経由でツール連携すること。<br>・サンプル章の自律執筆・査読改善が正常完了すること。 | [ADR-0005](adr/0005-4-agent-architecture-and-mcp-infrastructure.md)<br>[ADR-0006](adr/0006-academic-rewrite-rules-and-citation-verification.md) |
+| **Phase 6〜**<br>(詳細未決定) | ・本番論文執筆（IPSJ DBS/IFAT合同研究会 6ページ厳格遵守）<br>・実データ実験・Inside-Out執筆・査読収束・投稿・発表準備 | ・Phase 5完了後に詳細マイルストーンを策定。 | [ADR-0002](adr/0002-inside-out-writing-and-task-lock.md)<br>[ADR-0004](adr/0004-ssot-context-and-terminology-governance.md) |
 
 ---
 

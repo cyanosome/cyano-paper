@@ -9,7 +9,7 @@
 | ドキュメント | 概要 | 主な対象読者 |
 | :--- | :--- | :--- |
 | **[architecture.md](architecture.md)** | **システムアーキテクチャ概要**<br>Pandocパイプライン、コンポーネント構成、データフロー、設定ファイル連携、Mermaid構成図 | 全体設計者・エージェント |
-| **[roadmap.md](roadmap.md)** | **研究・開発ロードマップ**<br>2026年11月13日締切に向けたPhase 0〜Phase 5のマイルストーン、各章の執筆タスク、期日目安 | 執筆者・進捗管理者 |
+| **[roadmap.md](roadmap.md)** | **研究・開発ロードマップ**<br>決定論的基盤（Phase 1）からコンテナ化（Phase 2）、MCPツール（Phase 3）、収束制御（Phase 4）、4-Agent（Phase 5）、論文執筆（Phase 6〜）への移行計画 | 全体設計者・執筆者・進捗管理者 |
 | **[governance.md](governance.md)** | **運用ガバナンスと記録プロトコル**<br>更新精度を高める「3層記録方式」、ページバジェット（6P）管理基準、更新時チェックリスト | 全員（執筆・改訂時必読） |
 | **[reports/README.md](reports/README.md)** | **先行研究・システムアーキテクチャ調査レポート**<br>自律論文執筆AI（The AI Scientist, STORM, PaperQA2等）の比較・MCP統合設計書 | 上級アーキテクト・研究開発 |
 | **[adr/README.md](adr/README.md)** | **Architecture Decision Records (ADR)**<br>設計上の重要決定事項（パイプライン選定、執筆順序、CI固定、SSOT管理など）の記録一覧 | アーキテクト・エージェント |

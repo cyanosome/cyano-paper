@@ -1,123 +1,153 @@
 # 研究・開発ロードマップ (cyano-paper: reserch_course_navi)
 
-本書は、情報処理学会（IPSJ）DBS/IFAT合同研究会（2026年11月13日締切）に向けた論文執筆・検証パイプラインのフェーズ計画、実験項目、およびマイルストーンを定義するドキュメントです。
+本書は、自律型マルチエージェント学術論文執筆基盤の構築、および情報処理学会（IPSJ）DBS/IFAT合同研究会（2026年11月13日原稿締切）に向けた開発フェーズ計画、マイルストーン、および Exit Criteria を定義するドキュメントです。
 
 ---
 
-## 1. プロジェクト理念と運用情報
+## 1. プロジェクト基本方針とタイムライン全体像
 
-* **対象研究会**: 情報処理学会 第184回 データベースシステム研究会（SIG-DBS） / 第165回 情報基礎とアクセス技術研究会（SIG-IFAT） 合同研究会
-* **開催日程**: 2026年12月18日(金) 〜 19日(土)
-* **原稿提出締切**: **2026年11月13日(金) 23:59:00（JST）**
-* **ページ制限**: **最大6ページ（厳格遵守 / 目標 5.5ページ前後）**
-* **基本方針**:
-  - **Inside-Out執筆法**: 最も具体的で動かないコア（提案手法・実装・実験）から先に固め、関連研究 $\to$ 導入 $\to$ 結言 $\to$ 要旨の順で仕上げる。
-  - **バジェット先行管理**: 最初から各章の文字数・図表面積の上限（合計約10,000字）を意識し、終盤のページ超過による大工事を防ぐ。
+* **全体方針**: 
+  - **決定論的基盤先行の原則**: LLM（エージェント）の導入に先立ち、Dockerコンテナ、Traefikリバースプロキシ、FastMCP、不変コアデータ契約（`anchor.json`）、差分パッチエンジン、決定論的監査スクリプト（Python）を確立します。
+  - **4-Agent協調と多層防御**: Research / Writing / Review / Area Chair による最小権限アクセス制御（RBAC）と、重大度欠陥スコア $U(t) \le 1.5$、最大3反復（$T_{\max} = 3$）による強制収束制御を適用します。
+  - **Inside-Out執筆と6ページ厳格遵守**: 提案手法・実装・評価実験から順に固め、最大6ページ（推奨5.5ページ前後 / 約10,000字）のページバジェット内に収めます。
 
----
-
-## 2. フェーズ別全体像 (Timeline & Milestones)
+### フェーズ別タイムライン (Timeline & Milestones)
 
 ```mermaid
 flowchart LR
-    P0["Phase 0<br/>基盤構築<br/>(完了)"] --> P1["Phase 1<br/>コア手法・実装<br/>(〜10/28)"]
-    P1 --> P2["Phase 2<br/>実験・評価章<br/>(〜11/02)"]
-    P2 --> P3["Phase 3<br/>関連研究・導入・結言<br/>(〜11/07)"]
-    P3 --> P4["Phase 4<br/>要旨・6P組版・最終提出<br/>(〜11/13 23:59)"]
-    P4 -.-> P5["Phase 5<br/>発表準備・スライド<br/>(〜12/18)"]
+    P1["Phase 1<br/>決定論的検証基盤<br/>(完了)"] --> P2["Phase 2<br/>インフラ & コンテナ化<br/>(次期)"]
+    P2 --> P3["Phase 3<br/>データ契約 & FastMCP<br/>(予定)"]
+    P3 --> P4["Phase 4<br/>収束制御 & オーケストレーション<br/>(予定)"]
+    P4 --> P5["Phase 5<br/>4-Agent & 自律ループ検証<br/>(予定)"]
+    P5 -.-> P6["Phase 6〜<br/>本番論文執筆・投稿<br/>(詳細未決定)"]
 ```
 
-| フェーズ | 期間 (目安) | 主な目標 | 主成果物 | ステータス |
-| :--- | :--- | :--- | :--- | :---: |
-| **Phase 0** | 完了 | ビルド環境・CI/CD・サンプル原稿・テンプレート構築 | `build.ps1`, GitHub Actions, `ipsj_sig.docx` | **完了 (Done)** |
-| **Phase 1** | 10/24 〜 10/28 | コア章（第3章 提案手法、第4章 実装）の初稿確定 | `src/03_proposed_method.md`, `src/04_implementation.md` | **進行中 (Active)** |
-| **Phase 2** | 10/29 〜 11/02 | 評価章（第5章 実験と考察）のダミーデータ・図表作成 | `src/05_evaluation.md`, `assets/*.png` | **未着手 (Todo)** |
-| **Phase 3** | 11/03 〜 11/07 | 導入・関連研究・結言の執筆（3大貢献の明示） | `src/01_intro.md`, `src/02_related.md`, `src/06_concl.md` | **未着手 (Todo)** |
-| **Phase 4** | 11/08 〜 11/13 | 要旨作成、6ページ厳格組版調整、最終校閲、投稿 | `src/00_abstract.md`, `dist/paper_draft.docx` | **未着手 (Todo)** |
-| **Phase 5** | 11/14 〜 12/18 | 研究会発表スライド作成、予稿・発表準備 | 発表スライド、発表原稿 | **将来 (Future)** |
+| フェーズ | 主な目標 | 主成果物 | ステータス | 関連ADR |
+| :--- | :--- | :--- | :---: | :--- |
+| **Phase 1** | 決定論的検証基盤・ドキュメント体系の確立（現行実装） | `build.ps1`, `audit_paper.ps1`, `templates/ipsj_sig.docx`, ADR-0001〜0010 | **完了 (Done)** | [ADR-0001](adr/0001-adopt-pandoc-word-pipeline.md)〜[0010](adr/0010-aider-search-replace-patching-and-git-rollback.md) |
+| **Phase 2** | インフラ層・ビルド基盤のコンテナ化 | `Dockerfile`, `docker-compose.yml`, `traefik.yml`, `scripts/audit_paper.py` | **未着手 (Next)** | [ADR-0003](adr/0003-pin-github-actions-ubuntu2404-runner.md), [ADR-0005](adr/0005-4-agent-architecture-and-mcp-infrastructure.md) |
+| **Phase 3** | データ契約とMCPツールの実装 | `schema/anchor.schema.json`, FastMCPサーバー (`mcp-hub`), 各種ツール群 | **未着手 (Todo)** | [ADR-0007](adr/0007-immutable-core-anchor-and-triangular-alignment.md), [ADR-0008](adr/0008-empirical-grounding-and-threats-to-validity.md), [ADR-0010](adr/0010-aider-search-replace-patching-and-git-rollback.md) |
+| **Phase 4** | 収束制御・オーケストレーション基盤 | 収束スコア $U(t)$ 計算器, 三角論理突合機, オーケストレーターCLI | **未着手 (Todo)** | [ADR-0007](adr/0007-immutable-core-anchor-and-triangular-alignment.md), [ADR-0009](adr/0009-severity-score-and-area-chair-calibration.md) |
+| **Phase 5** | エージェント定義とAntigravity連携 | 4エージェント定義, `mcp.json`, 自律反復ベンチマークハーネス | **未着手 (Todo)** | [ADR-0005](adr/0005-4-agent-architecture-and-mcp-infrastructure.md), [ADR-0006](adr/0006-academic-rewrite-rules-and-citation-verification.md) |
+| **Phase 6〜** | 論文執筆・評価実験・組版収束・研究会発表 | `src/*.md`, `dist/paper_draft.docx`, 発表スライド | **詳細未決定 (TBD)** | [ADR-0002](adr/0002-inside-out-writing-and-task-lock.md), [ADR-0004](adr/0004-ssot-context-and-terminology-governance.md) |
 
 ---
 
-## 3. 各フェーズの詳細と実施項目
+## 2. 各フェーズの詳細仕様と実施項目
 
-### Phase 0: 執筆・自動ビルド環境の基盤構築（完了）
-- **目的**: Markdownから学会準拠Wordへの完全自動ビルドパイプラインの確立。
+### Phase 1: 決定論的検証基盤・ドキュメント体系の確立（完了・現行実装）
+- **目的**: Markdownから学会準拠Wordへの完全自動ビルドパイプライン、単一真実源（SSOT）、および自律執筆基盤の基本設計・ADRを確立する。
 - **実施内容**:
-  - [x] Pandoc + pandoc-crossref 変換パイプラインの作成 (`build.ps1`, `build.sh`)
-  - [x] 情報処理学会Wordテンプレート（`sig-ms2023.dot`）の解析および Reference Docx (`templates/ipsj_sig.docx`) の抽出
+  - [x] Pandoc + pandoc-crossref 変換パイプラインの構築 (`build.ps1`, `build.sh`)
+  - [x] 情報処理学会Wordテンプレート（`sig-ms2023.dot`）からの Reference Docx (`templates/ipsj_sig.docx`) 抽出
   - [x] 日本語文献引用スタイル (`bib/ipsj.csl`) および相互参照設定 (`config/crossref_config.yaml`) の整備
-  - [x] GitHub Actions CI の導入（Ubuntu 24.04 runner, Pandoc 3.1.11.1, pandoc-crossref v0.3.17.1）
-  - [x] 全学術要素（数式・比較表・疑似コード・図表）を検証するサンプル原稿 (`sample_src/`) の作成
+  - [x] GitHub Actions CI によるUbuntu 24.04上での自動ビルド検証
+  - [x] 学術要素（数式・表・疑似コード・図表）を含むサンプル原稿 (`sample_src/`) の検証通過
+  - [x] 文字数・未定義ラベル検査スクリプト (`audit_paper.ps1`) の作成
+  - [x] 自律論文執筆AI基盤の先行研究調査・差分分析レポート (`docs/reports/autonomous_writing_architecture_report.md`) の作成
+  - [x] システムアーキテクチャ設計書 (`docs/architecture.md`) および ADR-0001〜ADR-0010 の策定
+  - [x] Mermaid構文静的検証スクリプト (`scripts/validate_mermaid.py`) の配備
+- **Exit Criteria (達成基準)**:
+  - CLIおよびGitHub Actionsでエラーなく `dist/paper_draft.docx` および `sample_draft.docx` が生成されること。
+  - ADR-0001〜0010が起票され、設計思想と権限分離（RBAC）が明文化されていること。
 
 ---
 
-### Phase 1: コア手法と実装のドラフト確定（〜 10月28日）
-- **目的**: 研究の中核となるマルチエージェント協調探索のアーキテクチャおよび実装内容を確定する。
+### Phase 2: インフラ層・ビルド基盤のコンテナ化
+- **目的**: 実行環境差異（Windows/Linux、PowerShell文字エンコーディング等）を排除し、TraefikリバースプロキシおよびDockerコンテナによる再現可能なビルド・監査環境を構築する。
 - **実施内容**:
-  - [ ] `context/research_context.md` のメタ情報（正式タイトル、著者情報、用語集）の更新
-  - [ ] **第3章 提案手法 (`src/03_proposed_method.md`)** の執筆（目標: 1.5ページ / 2,500〜3,200字）
-    - システム全体構成図（`assets/architecture.png` または Mermaid/SVG）の配置
-    - エージェントの役割分担（サーベイ・制約検証・パス統合）とメッセージング規約の明文化
-    - 最適化・プルーニングアルゴリズムの定式化（数式記法 `@eq:opt`）
-  - [ ] **第4章 実装 (`src/04_implementation.md`)** の執筆（目標: 0.7ページ / 1,000〜1,400字）
-    - 技術スタック（Python / LangGraph / Neo4j / LLM API等）の記載
-    - コアパイプラインの疑似コード（コードブロック）の作成
-  - [ ] CI自動ビルドによる Word レイアウトの確認（章単位のフォント・見出し確認）
+  - [ ] **Pandoc/Crossrefコンテナの作成**:
+    - `pandoc`, `pandoc-crossref`, 日本語フォント（IPAexフォント、原ノ味フォント）を含む `Dockerfile` の作成。
+    - Windowsホストとの共有ボリュームマウント（`.docx` ファイル排他ロック対策を含む）の設定。
+  - [ ] **Traefikプロキシ環境の構築**:
+    - `docker-compose.yml` および `traefik.yml` によるリバースプロキシ層の配備。
+    - L7ルーティング、単一ポート集約、ヘルスチェックの設定。
+  - [ ] **Python監査スクリプトの整備 (`scripts/audit_paper.py`)**:
+    - `audit_paper.ps1` のロジックをクロスプラットフォーム（Python 3.11+）に移植。
+    - 客観的学術表現リライト規則（推量動詞の排除、感情的副詞の数値化、常体統一）の静的検査。
+    - 本文内引用キー `[@citation_key]` と `bib/references.bib` の決定論的突合による未解決引用 `[?]` のビルド前遮断。
+- **Exit Criteria (達成基準)**:
+  - `docker compose run --rm pandoc` によりホスト環境非依存で学会準拠 `.docx` が生成されること。
+  - `python scripts/audit_paper.py` が未登録引用キーおよび禁則表現を決定論的にブロックできること。
 
 ---
 
-### Phase 2: 評価実験シナリオとデータの構築（〜 11月2日）
-- **目的**: 提案手法の優位性と限界を検証する実験パートを完成させる。
+### Phase 3: データ契約とMCPツールの実装
+- **目的**: LLMのハルシネーションを構造的に排除するため、不変コアアンカー（SSOT）をスキーマ化し、各エージェントが必要な情報のみに最小権限でアクセスできる FastMCP ツール群を実装する。
 - **実施内容**:
-  - [ ] **第5章 実験と考察 (`src/05_evaluation.md`)** の執筆（目標: 1.5ページ / 2,000〜2,800字）
-  - [ ] 実験用データセットの概要定義（大学シラバス・カリキュラムデータ等）
-  - [ ] 比較対象（ベースライン手法）の選定（例: キーワード検索、単一LLM直接推薦）
-  - [ ] 評価メトリクスの確定（探索精度/正解到達率、推論レイテンシ、APIトークン消費量）
-  - [ ] 実験結果グラフ・比較表の作成（`Table: {#tbl:eval_results}`, `assets/eval_latency.png`）
-  - [ ] 得られた知見と考察、提案手法の適用限界の明記
+  - [ ] **不変コアアンカー (`anchor.json`) のスキーマ定義と移行 (ADR-0007)**:
+    - JSON Schema (`schema/anchor.schema.json`) の策定（論文タイトル、構造化要旨、3大貢献 C1〜C3、グローバル数式記号表）。
+    - `context/research_context.md` のコア情報を `context/anchor.json` へ移行・検証バリデータの作成。
+  - [ ] **FastMCP サーバーの構築 (Dockerコンテナ)**:
+    - **BibTeX/文献検索ツール (Literature MCP)**: `bib/references.bib` のキー検索・書誌情報検証。
+    - **SQLite実測値参照ツール (Metrics MCP / ADR-0008)**: 実験ログ（SQLite/CSV）への読取専用クエリ、数値裏付け検証。
+    - **Pandocビルドツール (Build MCP)**: コンテナ内での中間章ビルド、Wordページ数バジェット（4〜8P）検査。
+    - **Aider互換 Git Patch適用ツール (Git/Patch MCP / ADR-0010)**:
+      - `<<<<<<< SEARCH ... ======= ... >>>>>>> REPLACE` 形式のピンポイント差分適用。
+      - 一意マッチ検証、構文破壊検知時の `git revert HEAD` 自動ロールバック。
+  - [ ] **Traefik 経由での MCP Streamable HTTP (SSE) 疎通確認**:
+    - 各MCPエンドポイント（例: `http://localhost:8080/mcp/*`）のSSE通信確認。
+- **Exit Criteria (達成基準)**:
+  - `anchor.json` がスキーマ検証をパスし、不正な変更を機械的に拒絶できること。
+  - Aider型差分パッチエンジンが意図しない不一致を検知して安全にロールバックできること。
+  - Traefik経由で全MCPエンドポイントが正常応答すること。
 
 ---
 
-### Phase 3: ポジショニングと文脈の統合（〜 11月7日）
-- **目的**: コア手法・実験結果に基づき、研究の差分・背景・貢献を矛盾なく統合する。
+### Phase 4: 収束制御・オーケストレーション基盤
+- **目的**: 執筆エージェントと査読エージェントの無限修正ループ（振動現象）を防止し、決定論的に最良のドラフトへ収束させるオーケストレーション機構を実装する。
 - **実施内容**:
-  - [ ] **第2章 関連研究 (`src/02_related_work.md`)** の執筆（目標: 0.8ページ / 1,200〜1,600字）
-    - 関連分野（コース推薦、学術知識グラフ、マルチエージェント推論）の最新文献調査
-    - `bib/references.bib` への引用追加
-    - 既存手法とのポジショニング比較表の整備
-  - [ ] **第1章 はじめに (`src/01_introduction.md`)** の執筆（目標: 1.0ページ / 1,500〜2,000字）
-    - 研究背景・解くべき課題の整理
-    - 第3章・第5章で証明された **「本論文の3大貢献」** を明記
-  - [ ] **第6章 おわりに (`src/06_conclusion.md`)** の執筆（目標: 0.5ページ / 800〜1,000字）
-    - 本研究の総括と、5章の限界を受けた将来展望の整理
+  - [ ] **重大度欠陥スコア $U(t)$ 算出ロジックの実装 (ADR-0009)**:
+    - 査読指摘を重み付け分類（BLOCKER=10.0, MAJOR=3.0, MINOR=0.5）。
+    - 正常採択判定（$N_{\text{BLOCKER}} = 0 \land N_{\text{MAJOR}} = 0 \land U(t) \le 1.5$）の自動計算。
+  - [ ] **三角論理突合プロトコルの実装 (ADR-0007)**:
+    - 「第1章貢献 $C$ ↔ 第5章実測値 $E$ ↔ 第6章結言 $S$」の相互整合性自動検証。
+  - [ ] **オーケストレーターCLI（状態遷移ステートマシン）の作成**:
+    - 最大反復回数 $T_{\max} = 3$ の強制打ち切り制御。
+    - レーベンシュタイン距離等を用いた編集停滞（$\Delta_{\text{edit}} < 1.5\%$）および先祖返り（振動）の検知。
+    - 停滞・上限到達時の Area Chair（AC）強制裁定（最小スコアドラフト選択）。
+    - 実験値不足時の第1章トーン引き下げパッチ発行（Scope Calibration）。
+- **Exit Criteria (達成基準)**:
+  - 意図的な不整合や禁則を含むモック原稿が、3反復以内に正常収束またはAC強制裁定で終了すること。
+  - 修正ループの全メトリクス（スコア推移、編集距離、コミット履歴）がログ出力されること。
 
 ---
 
-### Phase 4: アブストラクト作成・6ページ組版収束・最終提出（〜 11月13日 23:59）
-- **目的**: 全章を統合し、ページ数制約・フォーマット要件を完全遵守した最終提出原稿を完成させる。
+### Phase 5: エージェント定義とAntigravity連携
+- **目的**: 4つの専門エージェントを定義し、最小権限アクセス制御（RBAC）を適用した上で、Antigravity環境から対話的およびバッチ実行可能な自律協調執筆環境を完成させる。
 - **実施内容**:
-  - [ ] **要旨 (`src/00_abstract.md`)** の作成（和文300〜500字、英文100〜150語）
-  - [ ] 全文結合ビルドの実行 (`build.ps1` / GitHub Actions)
-  - [ ] **ページ数監査**: 生成された `paper_draft.docx` が **6ページ以内（推奨 5.5〜5.8ページ）** に収まっているか厳格確認
-  - [ ] 図表のはみ出し、テキストの改ページ位置、文字化け等のレイアウト最終微調整
-  - [ ] 相互参照リンク（図・表・式・引用文献）の欠損チェック（`???` や `[?]` の撲滅）
-  - [ ] 研究会投稿システムへの最終提出（11月13日 23:59 JST 厳守）
+  - [ ] **4-Agent プロンプトおよび権限定義 (ADR-0005)**:
+    - **Research Agent (Survey Specialist)**: 先行研究探索・BibTeX整理。本文直接編集不可。
+    - **Writing Agent (Section Drafter)**: `anchor.json` 拘束下の章別ドラフト作成。Aider差分形式のみ出力。
+    - **Review Agent (Peer Reviewer & Style Guard)**: 採点・重大度別指摘出力。本文編集不可。
+    - **Area Chair (Lead Orchestrator)**: 反復制御、Scope Calibration、採択最終判定。
+  - [ ] **Antigravity カスタムスキルおよび MCP 設定 (`mcp.json`) の整備**:
+    - Traefik経由のMCPツールを Antigravity から直接呼び出せるように定義。
+    - 執筆・査読ルールを適用するカスタムスキル（`.gemini/antigravity/`）の整備。
+  - [ ] **サンプル原稿を用いた自律ループ検証 ($T_{\max} = 3$ 実験)**:
+    - サンプル章（第3章・第4章）に対する自律ドラフト生成・査読・パッチ適用・収束テスト。
+- **Exit Criteria (達成基準)**:
+  - 4エージェントが各々のRBAC権限を逸脱せず、Traefik経由でMCPツールを呼び出せること。
+  - サンプル原稿の自律改善ループが走り、客観的学術表現および引用検証を満たした状態でビルドが成功すること。
 
 ---
 
-### Phase 5: 研究会発表準備（〜 12月18日）
-- **目的**: 合同研究会（12/18〜19）当日の登壇・質疑応答に向けた準備。
-- **実施内容**:
-  - [ ] 発表用スライド（15〜20分想定）の骨子作成
-  - [ ] 想定質疑応答（Q&A集）の作成
-  - [ ] デモ動画または動的UIの準備（必要に応じて）
+### Phase 6以降: 論文執筆・評価・投稿（詳細未決定）
+- **概要**:
+  - 情報処理学会（IPSJ）DBS/IFAT合同研究会（2026年11月13日締切、最大6ページ）に向けた本番原稿の執筆・実験・推敲・組版収束。
+  - Phase 5 で完成した自律型マルチエージェント基盤を活用し、実データ・実実験に基づく章別Inside-Out執筆を実施します。
+- **主な実施予定項目（詳細未決定）**:
+  - [ ] コア章（第3章 提案手法、第4章 実装）の本番執筆と実測値連携
+  - [ ] 評価章（第5章 実験と考察、妥当性への脅威）のデータ集計と図表作成
+  - [ ] 導入（第1章）、関連研究（第2章）、結言（第6章）の三角論理突合
+  - [ ] アブストラクト作成・6ページ厳格組版収束・最終提出
+  - [ ] 研究会発表準備（スライド作成・発表練習）
+- **備考**: 具体的なスケジュール、章別バジェット配分、タスク割り当ては Phase 5 完了後に策定します。
 
 ---
 
-## 4. 進捗・タスク管理方針
+## 3. 進捗・タスク管理方針
 
-- **全体マイルストーン**: 本ドキュメント (`docs/roadmap.md`) を週次で見直し、フェーズ完了をチェックします。
-- **章単位のロック・作業状態**: `context/task_board.md` にてリアルタイムに排他制御および進捗状況を管理します。
-- **変更の追跡と意思決定**:
-  - 軽微な原稿修正・ビルド修正: `CHANGELOG.md` および Git コミットログに記録。
-  - 設計や方針の重大な変更: `docs/adr/` に Architecture Decision Record として起票。
+- **全体マイルストーン**: 本ドキュメント (`docs/roadmap.md`) にて各Phaseの進捗およびExit Criteriaの達成を確認します。
+- **日常の変更履歴**: `CHANGELOG.md` の `[Unreleased]` セクションおよび Git Conventional Commits にて記録します。
+- **アーキテクチャの変更**: 新規ツールの追加や方針転換が生じた際は `docs/adr/` に ADR を起票します。

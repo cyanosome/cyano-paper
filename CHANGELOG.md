@@ -12,7 +12,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 - **Docs & Architecture**:
   - `docs/architecture.md`: システムアーキテクチャ概要、Pandoc組版パイプライン、コンポーネント図（Mermaid）を策定。
-  - `docs/roadmap.md`: 2026年11月13日原稿締切に向けたフェーズ計画（Phase 0〜Phase 5）と章別タスクを策定。
+  - `docs/roadmap.md`: 自律型学術論文執筆基盤への移行計画（Phase 1: 決定論的検証基盤、Phase 2: インフラ・コンテナ化、Phase 3: データ契約・FastMCP、Phase 4: 収束制御、Phase 5: 4-Agent連携、Phase 6〜: 本番論文執筆）を策定。
   - `docs/governance.md`: 更新精度を高める「3層記録方式」、ページ数バジェット（最大6ページ）監視基準、更新時チェックリストを制定。
   - `docs/README.md`: ドキュメントポータルおよび執筆・改訂参照フローを整備。
   - `docs/adr/0001-adopt-pandoc-word-pipeline.md`: Pandocと学会公式Wordテンプレートによる自動組版の採用決定。
