@@ -40,7 +40,7 @@ flowchart TD
     subgraph L1 ["Layer 1: オーケストレーション・状態管理層 (Orchestration & State)"]
         User["人間研究者 (Obsidian / Web UI)"]
         Orchestrator["Lead Architect / Orchestrator<br/>(LangGraph / DSPy State Machine)"]
-        Anchor["不変コアアンカー (paper://core/anchor.json)<br/>・確定タイトル / 構造化要旨<br/>・3大貢献リスト (C1〜C3)<br/>・グローバル数式記号表"]
+        Anchor["不変コアアンカー (context/anchor.json)<br/>・確定タイトル / 構造化要旨<br/>・3大貢献リスト (C1〜C3)<br/>・グローバル数式記号表"]
         TraceGraph["主張・証拠双方向トレースグラフ<br/>(1章貢献 ↔ 3章数理 ↔ 5章実験 ↔ 6章結言)"]
         BudgetManager["ページバジェット & トークン配分管理<br/>(4〜8P配分 / 各章文字数上限)"]
         AC_Judge["Area Chair (AC) 強制裁定エンジン<br/>(Scope Calibration / 最良候補選定)"]
@@ -83,7 +83,7 @@ flowchart TD
         Repo_Meta["metadata.yaml / crossref_config.yaml"]
         Repo_Bib["references.bib / evidence_pool.json"]
         Repo_Exp["experiments/benchmark_results.db"]
-        Repo_Sections["sections/00_abstract.md 〜 06_conclusion.md"]
+        Repo_Sections["src/00_abstract.md 〜 06_conclusion.md"]
         Repo_Reviews["reviews/review_sec0X_iterY.json"]
         Repo_Template["templates/ipsj_sig.docx / ipsj.cls"]
     end
@@ -145,6 +145,133 @@ flowchart TD
     MCP_Pandoc --> Dist_PDF
     Agent_Review --> Dist_Report
 ```
+
+### 2.2 完成形リポジトリ・ディレクトリ構成図 (Target Directory Architecture)
+
+完成形アーキテクチャ（4層モデルおよび各フェーズの成果物）を物理ファイルシステム上に過不足なくマッピングしたディレクトリ構成図です。SSOTデータ契約（`anchor.schema.json`）を `context/schema/` に内包して凝集度を高め、ルート直下のレガシースクリプトを `scripts/legacy/` に隔離することで、人間とAIエージェントの双方にとって見通しの良い構造を規定しています。
+
+```text
+reserch_course_navi/
+├── .github/                       # CI/CD パイプライン定義
+│   └── workflows/
+│       ├── build-paper.yml        # PR/Push時のWord自動組版・Artifacts出力
+│       └── audit-paper.yml        # 引用・禁則・スキーマ静的監査CI
+│
+├── .antigravity/                  # [IDE層] Antigravity 共通執筆・構文規律スキル
+│   └── skills/
+│       ├── academic-style.md      # 日本語学術文体 (Rule R1〜R3・常体・「提案手法」統一)
+│       ├── pandoc-rules.md        # pandoc-crossref 相互参照構文 (@fig, @tbl, @eq, [@cite])
+│       └── agent-coordination.md  # Task Board 排他制御・6Pバジェット・コンテキスト局所化
+│
+├── proxy/                         # [Phase 2] Traefik L7 リバースプロキシ基盤
+│   ├── compose.yaml               # Traefik本体のコンテナ定義 (network: gateway)
+│   ├── traefik.yaml               # ルーティング・ログ・ダッシュボード設定
+│   └── .env.sample                # ドメイン・タイムゾーン・認証設定サンプル
+│
+├── docker/                        # [Phase 2] 各種バックエンドの Dockerfile 群
+│   ├── pandoc/                    # 学術組版コンテナ
+│   │   ├── Dockerfile             # Pandoc 3.x + crossref + 日本語フォント (IPAex/原ノ味)
+│   │   └── entrypoint.sh          # コンテナ起動スクリプト
+│   └── mcp-hub/                   # [Phase 3] FastMCP 統合実行コンテナ
+│       ├── Dockerfile             # Python 3.11+ / uv / git / sqlite3 環境
+│       └── requirements.txt       # fastmcp, pydantic, httpx, gitpython 等
+│
+├── compose.yaml                   # [Phase 2/3] アプリ層 Compose (Pandoc & MCP Hub)
+├── pyproject.toml                 # [Phase 2] Pythonツール・MCP・監査の依存管理 (uv)
+│
+├── services/                      # [Phase 3] FastMCP サーバー実装 (ビジネスロジック)
+│   └── mcp_hub/
+│       ├── __init__.py
+│       ├── server.py              # Traefik と SSE で通信する FastMCP メインサーバー
+│       └── tools/                 # エージェントに提供する最小権限ツール群
+│           ├── bibtex_tool.py     # 文献検索・references.bib 突合 (ADR-0006)
+│           ├── metrics_tool.py    # SQLite/CSV 実測値参照 (ADR-0008)
+│           ├── pandoc_tool.py     # コンテナ内 Word ビルド・P数監査
+│           └── patch_tool.py      # Aider互換 SEARCH/REPLACE 差分パッチ (ADR-0010)
+│
+├── orchestrator/                  # [Phase 4] 収束制御・ステートマシンエンジン
+│   ├── __init__.py
+│   ├── cli.py                     # オーケストレーター実行エントリーポイント
+│   ├── state_machine.py           # 反復ループ制御 (最大3反復 T_max=3)
+│   ├── scorer.py                  # 重大度欠陥スコア U(t) 算出機 (ADR-0009)
+│   ├── triangular_aligner.py      # 三角論理突合機 (1章 ↔ 5章 ↔ 6章 / ADR-0007)
+│   └── scope_calibrator.py        # 貢献トーン引下げパッチ生成 (Area Chair裁定)
+│
+├── agents/                        # [Phase 5] 4-Agent 定義と権限ポリシー
+│   ├── prompts/                   # 各ロールのシステムプロンプト (RBAC準拠)
+│   │   ├── survey_specialist.md   # Research Agent: 外部探索・文献整理 (本文書込禁止)
+│   │   ├── section_drafter.md     # Writing Agent: anchor拘束章執筆 (差分出力のみ)
+│   │   ├── peer_reviewer.md       # Review Agent: 重大度別指摘採点 (本文書込禁止)
+│   │   └── area_chair.md          # AC Agent: 収束強制裁定・Scope Calibration
+│   └── rbac_matrix.yaml           # エージェントごとのツール呼び出し権限定義
+│
+├── context/                       # プロジェクト単一真実源 (SSOT)
+│   ├── schema/                    # [Phase 3] SSOTデータ契約
+│   │   └── anchor.schema.json     # 不変コアアンカーの JSON Schema (ADR-0007)
+│   ├── anchor.json                # [Phase 3] 不変コア（タイトル/3大貢献/記号表）機械可読データ
+│   ├── research_context.md        # 人間・エージェント向け総合研究文脈 (SSOT解説)
+│   └── task_board.md              # 章別排他ロック・リアルタイム進行カンバン
+│
+├── src/                           # 本番学術論文ソース (Markdown)
+│   ├── 00_abstract.md             # タイトル・著者・要旨・キーワード
+│   ├── 01_introduction.md         # はじめに (3大貢献 C1〜C3)
+│   ├── 02_related_work.md         # 関連研究 (ポジショニング比較表)
+│   ├── 03_proposed_method.md      # 提案手法 (アーキテクチャ・数式)
+│   ├── 04_implementation.md       # 実装 (疑似コード・技術スタック)
+│   ├── 05_evaluation.md           # 実験と考察 (妥当性への脅威を含む / ADR-0008)
+│   └── 06_conclusion.md           # おわりに (総括と今後の展望)
+│
+├── sample_src/                    # パイプライン検証用サンプル原稿 (数式/表/図/引用網羅)
+│   └── 00_abstract.md 〜 06_conclusion.md
+│
+├── assets/                        # 論文掲載用の図表・グラフ画像 (.png, .svg)
+├── bib/                           # 書誌情報データベース・引用スタイル
+│   ├── references.bib             # BibTeX 文献データベース
+│   └── ipsj.csl                   # 情報処理学会 引用スタイル定義
+│
+├── config/                        # 組版・バジェット設定
+│   ├── crossref_config.yaml       # pandoc-crossref 日本語化設定
+│   └── target_conf.yaml           # DBS/IFAT 6ページ制限ターゲット定義
+│
+├── templates/                     # 組版テンプレート
+│   ├── ipsj_sig.docx              # 学会公式 Reference Docx (スタイル正本)
+│   └── README.md                  # テンプレート抽出・更新手順
+│
+├── scripts/                       # 決定論的ツール・監査スクリプト群
+│   ├── audit_paper.py             # [Phase 2] Python版総合監査 (文字数/学術文体/引用突合)
+│   ├── validate_mermaid.py        # Mermaid静的構文リンター
+│   └── legacy/                    # [整理対象] ホスト直接実行用レガシースクリプト
+│       ├── build.ps1              # Windowsホスト用手動ビルド
+│       ├── build.sh               # Linuxホスト用手動ビルド
+│       ├── build_sample.ps1
+│       ├── build_sample.sh
+│       └── audit_paper.ps1        # 旧PowerShell版監査スクリプト
+│
+├── docs/                          # ドキュメント体系ポータル
+│   ├── README.md                  # ドキュメント全体目次
+│   ├── architecture.md            # システム全体設計書 (4層モデル・データフロー)
+│   ├── governance.md              # 運用ガバナンス・3層記録プロトコル・6P管理基準
+│   ├── roadmap.md                 # 段階的開発ロードマップ (Phase 1〜6)
+│   ├── adr/                       # 意思決定記録 (ADR-0001 〜 ADR-0010)
+│   └── reports/                   # 先行研究・自律執筆アーキテクチャ調査レポート
+│
+├── dist/                          # [gitignored] ビルド成果物出力先 (.docx, .pdf)
+├── CHANGELOG.md                   # 変更履歴 (Keep a Changelog 形式)
+├── .gitignore                     # Git 除外設定
+└── README.md                      # プロジェクト概要・環境構築手順
+```
+
+#### 4層アーキテクチャとディレクトリの対応関係
+
+| アーキテクチャ階層 | 主なディレクトリ | 役割と責務 |
+| :--- | :--- | :--- |
+| **Layer 1: 状態管理・オーケストレーション** | `orchestrator/`, `context/` | 反復収束ループ制御 ($T_{\max}=3$)、重大度スコア $U(t)$ 判定、SSOTアンカー保持 |
+| **Layer 2: 専門認知エージェント** | `agents/` | 4-Agent (Research, Writing, Review, Area Chair) のプロンプトおよびRBAC制約定義 |
+| **IDE Layer & 共通執筆スキル** | `.antigravity/skills/` | Antigravity IDE共通執筆スキル（学術文体Rule R1〜R3、Pandoc相互参照構文、タスク排他制御） |
+| **Layer 3: ゲートウェイ & プロキシ** | `proxy/`, `compose.yaml` | Traefik v3 による L7 リバースプロキシ、単一ポート集約、SSE ストリーミング中継 |
+| **Layer 4: 決定論的MCPツール群** | `docker/`, `services/mcp_hub/` | FastMCP サーバー (BibTeX突合、SQLite実測値参照、Pandocビルド、Git差分パッチ) |
+| **DataStore & Deliverables** | `src/`, `bib/`, `assets/`, `dist/` | 論文Markdown原稿、書誌情報、図表、組版設定、最終提出用Word/PDF成果物 |
+| **Governance & Tooling** | `docs/`, `scripts/`, `.github/` | ADR・ロードマップ等の設計書、Python監査スクリプト、CI/CDワークフロー |
 
 ---
 
@@ -217,7 +344,7 @@ flowchart TD
 | **Zotero MCP**<br>(`search`, `metadata`, `fulltext`) | 読取専用<br>(metadata) | **フルアクセス**<br>(検索・全文・登録) | 読取専用<br>(検証済スニペット) | 読取専用<br>(書誌突合) | Drafterによる未検証文献の直接混入を物理遮断するため。 |
 | **arXiv / Semantic Scholar MCP**<br>(`search_arxiv`, `citation_traversal`) | ✕ (非公開) | **フルアクセス**<br>(外部探索・グラフ追跡) | ✕ (非公開) | ✕ (非公開) | 外部探索の窓口をSurvey Specialistに一元化しインジェクションを防御。 |
 | **SQLite / Python MCP**<br>(`read_query`, `execute_stat`) | 読取専用<br>(サマリテーブル) | ✕ (非公開) | **フルアクセス**<br>(実測値クエリ・検定) | 読取専用<br>(数値裏付け監査) | 本文中の全数値とDB実測値の完全一致を担保するため。 |
-| **Git / Filesystem MCP**<br>(`read_file`, `diff`, `commit`) | **フルアクセス**<br>(ブランチ管理・マージ) | `bib/`, `matrix` のみ書込可 | **担当章のみ書込可**<br>(sections/0X.md) | 読取専用<br>(reviews/ のみ書込可) | レビュアーによる本文の無断改変や同時編集競合を防止するため。 |
+| **Git / Filesystem MCP**<br>(`read_file`, `diff`, `commit`) | **フルアクセス**<br>(ブランチ管理・マージ) | `bib/`, `matrix` のみ書込可 | **担当章のみ書込可**<br>(src/0X_*.md) | 読取専用<br>(reviews/ のみ書込可) | レビュアーによる本文の無断改変や同時編集競合を防止するため。 |
 | **Textlint MCP**<br>(`lint_file`, `fix_file`) | ✕ (非公開) | ✕ (非公開) | **フルアクセス**<br>(提出前自己解決) | **フルアクセス**<br>(文体減点監査) | 提出前に決定論的エラーをゼロに収束させるため。 |
 | **Pandoc / LaTeX MCP**<br>(`convert`, `compile_and_check`) | **フルアクセス**<br>(全体組版・P数検査) | ✕ (非公開) | 担当章単体テストのみ | **フルアクセス**<br>(未解決引用[?]検査) | ページ数バジェット（4〜8P）と組版整合性を統括管理するため。 |
 
