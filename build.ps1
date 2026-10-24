@@ -1,4 +1,4 @@
-# build.ps1 - Windowsローカル用 Pandoc ビルドスクリプト
+﻿# build.ps1 - Windowsローカル用 Pandoc ビルドスクリプト
 $ErrorActionPreference = "Stop"
 
 $OutputDir = "dist"

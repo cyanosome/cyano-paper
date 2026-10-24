@@ -1,4 +1,4 @@
-# build_sample.ps1 - sample_src 専用 Pandoc ビルドスクリプト
+﻿# build_sample.ps1 - sample_src 専用 Pandoc ビルドスクリプト
 $ErrorActionPreference = "Stop"
 
 $OutputDir = "dist"
