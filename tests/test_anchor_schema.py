@@ -1,0 +1,131 @@
+# tests/test_anchor_schema.py - 不変コアアンカー (anchor.schema.json, anchor.sample.json) 単体テスト
+from __future__ import annotations
+
+import copy
+import json
+from pathlib import Path
+import pytest
+
+from scripts.validate_anchor import validate_anchor_data, validate_anchor_file
+from scripts.audit_paper import PaperAuditor
+
+
+@pytest.fixture
+def repo_root() -> Path:
+    return Path(__file__).resolve().parent.parent
+
+
+@pytest.fixture
+def sample_anchor_data(repo_root: Path) -> dict:
+    anchor_path = repo_root / "context" / "anchor.sample.json"
+    with open(anchor_path, "r", encoding="utf-8") as f:
+        return json.load(f)
+
+
+@pytest.fixture
+def anchor_schema(repo_root: Path) -> dict:
+    schema_path = repo_root / "context" / "schema" / "anchor.schema.json"
+    with open(schema_path, "r", encoding="utf-8") as f:
+        return json.load(f)
+
+
+def test_sample_anchor_valid(repo_root: Path):
+    """context/anchor.sample.json がスキーマおよびセマンティック規則に完全に適合すること"""
+    anchor_path = repo_root / "context" / "anchor.sample.json"
+    schema_path = repo_root / "context" / "schema" / "anchor.schema.json"
+
+    is_valid, errors = validate_anchor_file(anchor_path, schema_path)
+    assert is_valid, f"Validation failed with errors: {errors}"
+    assert len(errors) == 0
+
+
+def test_missing_required_field_fails(sample_anchor_data: dict, anchor_schema: dict):
+    """必須フィールド (例: structured_abstract.key_results) 欠損時のスキーマエラー検出"""
+    invalid_data = copy.deepcopy(sample_anchor_data)
+    del invalid_data["paper_metadata"]["structured_abstract"]["key_results"]
+
+    is_valid, errors = validate_anchor_data(invalid_data, anchor_schema)
+    assert not is_valid
+    assert any("key_results" in err and "is a required property" in err for err in errors)
+
+
+def test_unknown_property_rejected(sample_anchor_data: dict, anchor_schema: dict):
+    """未承認フィールドが additionalProperties: false により機械的に拒絶されること"""
+    invalid_data = copy.deepcopy(sample_anchor_data)
+    invalid_data["paper_metadata"]["hallucinated_property"] = "illegal_value"
+
+    is_valid, errors = validate_anchor_data(invalid_data, anchor_schema)
+    assert not is_valid
+    assert any("Additional properties are not allowed" in err for err in errors)
+
+
+def test_contribution_count_bounds(sample_anchor_data: dict, anchor_schema: dict):
+    """貢献数が minItems (2) 未満、または maxItems (4) 超過の場合に拒絶されること"""
+    # 1. 1件に削る (< 2)
+    invalid_min = copy.deepcopy(sample_anchor_data)
+    invalid_min["contributions"] = [invalid_min["contributions"][0]]
+    is_valid, errors = validate_anchor_data(invalid_min, anchor_schema)
+    assert not is_valid
+    assert any("should be non-empty" in err or "too short" in err or "minItems" in err for err in errors)
+
+    # 2. 5件に増やす (> 4)
+    invalid_max = copy.deepcopy(sample_anchor_data)
+    extra_contrib = copy.deepcopy(invalid_max["contributions"][0])
+    extra_contrib["id"] = "C4"
+    invalid_max["contributions"].append(extra_contrib)
+    extra_contrib_5 = copy.deepcopy(invalid_max["contributions"][0])
+    extra_contrib_5["id"] = "C4"
+    invalid_max["contributions"].append(extra_contrib_5)  # 計5件
+
+    is_valid, errors = validate_anchor_data(invalid_max, anchor_schema)
+    assert not is_valid
+    assert any("too long" in err or "maxItems" in err for err in errors)
+
+
+def test_contribution_id_format(sample_anchor_data: dict, anchor_schema: dict):
+    """貢献IDが C1〜C4 のパターンに適合しない場合に拒絶されること"""
+    invalid_data = copy.deepcopy(sample_anchor_data)
+    invalid_data["contributions"][0]["id"] = "INVALID_ID"
+
+    is_valid, errors = validate_anchor_data(invalid_data, anchor_schema)
+    assert not is_valid
+    assert any("does not match '^C[1-4]$'" in err for err in errors)
+
+
+def test_duplicate_symbol_fails(sample_anchor_data: dict, anchor_schema: dict):
+    """数式記号表に重複したシンボルまたはLaTeXコマンドがある場合にセマンティックエラーを検知すること"""
+    invalid_data = copy.deepcopy(sample_anchor_data)
+    duplicate_item = copy.deepcopy(invalid_data["global_notation_table"][0])
+    invalid_data["global_notation_table"].append(duplicate_item)
+
+    is_valid, errors = validate_anchor_data(invalid_data, anchor_schema)
+    assert not is_valid
+    assert any("[SEMANTIC_ERROR]" in err and "既に定義されています" in err for err in errors)
+
+
+def test_audit_paper_integrates_anchor(repo_root: Path, tmp_path: Path):
+    """PaperAuditor がアンカーを読み込み、正常時は INFO、不正時は BLOCKER を報告すること"""
+    # 1. 正常系: sample_src と anchor.sample.json
+    auditor = PaperAuditor(
+        repo_root=repo_root,
+        target_dir="sample_src",
+        anchor_file="context/anchor.sample.json",
+    )
+    auditor.run_audit()
+    info_anchor = [f for f in auditor.findings if f.category == "アンカー契約整合"]
+    assert len(info_anchor) == 1
+    assert "適合しています" in info_anchor[0].message
+
+    # 2. 異常系: 不正なアンカーファイルを一時生成して検査
+    bad_anchor_path = tmp_path / "bad_anchor.json"
+    bad_anchor_path.write_text('{"invalid": true}', encoding="utf-8")
+
+    auditor_bad = PaperAuditor(
+        repo_root=repo_root,
+        target_dir="sample_src",
+        anchor_file=str(bad_anchor_path),
+    )
+    auditor_bad.run_audit()
+    blocker_anchors = [f for f in auditor_bad.findings if f.category == "アンカー契約違反"]
+    assert len(blocker_anchors) > 0
+    assert any("SCHEMA_ERROR" in b.message for b in blocker_anchors)

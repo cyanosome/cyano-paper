@@ -29,6 +29,14 @@ try:
 except ImportError:
     yaml = None  # Fallback if PyYAML not installed
 
+try:
+    from scripts.validate_anchor import validate_anchor_file
+except ImportError:
+    try:
+        from validate_anchor import validate_anchor_file
+    except ImportError:
+        validate_anchor_file = None
+
 
 # ANSI カラーコード
 class Color:
@@ -136,11 +144,25 @@ class PaperAuditor:
         target_dir: str = "src",
         bib_file: str = "bib/references.bib",
         config_file: str = "config/target_conf.yaml",
+        anchor_file: str | None = None,
     ):
         self.repo_root = repo_root
         self.target_dir = repo_root / target_dir
         self.bib_path = repo_root / bib_file
         self.config_path = repo_root / config_file
+
+        # アンカーファイルの解決 (指定があれば優先、無ければ anchor.sample.json -> anchor.json を探索)
+        if anchor_file:
+            self.anchor_path = repo_root / anchor_file
+        else:
+            sample_anchor = repo_root / "context" / "anchor.sample.json"
+            real_anchor = repo_root / "context" / "anchor.json"
+            if sample_anchor.exists():
+                self.anchor_path = sample_anchor
+            elif real_anchor.exists():
+                self.anchor_path = real_anchor
+            else:
+                self.anchor_path = sample_anchor
 
         self.chapters = DEFAULT_CHAPTERS
         self.load_config()
@@ -380,8 +402,61 @@ class PaperAuditor:
                 )
             )
 
+    def audit_anchor(self) -> None:
+        """ADR-0007 / ADR-0011: 不変コアアンカーのスキーマ・セマンティック適合性を検査"""
+        if not self.anchor_path.exists():
+            self.findings.append(
+                Finding(
+                    severity="BLOCKER",
+                    category="アンカー欠損",
+                    file=str(self.anchor_path.relative_to(self.repo_root)) if self.anchor_path.is_relative_to(self.repo_root) else str(self.anchor_path),
+                    line=None,
+                    message=f"不変コアアンカーファイル '{self.anchor_path.name}' が存在しません。SSOTデータ契約を確立してください。",
+                )
+            )
+            return
+
+        if validate_anchor_file is None:
+            self.findings.append(
+                Finding(
+                    severity="MAJOR",
+                    category="バリデータ未ロード",
+                    file=str(self.anchor_path.relative_to(self.repo_root)) if self.anchor_path.is_relative_to(self.repo_root) else str(self.anchor_path),
+                    line=None,
+                    message="scripts/validate_anchor.py をインポートできませんでした。jsonschema がインストールされているか確認してください。",
+                )
+            )
+            return
+
+        schema_path = self.repo_root / "context" / "schema" / "anchor.schema.json"
+        is_valid, errors = validate_anchor_file(self.anchor_path, schema_path)
+
+        file_label = str(self.anchor_path.relative_to(self.repo_root)) if self.anchor_path.is_relative_to(self.repo_root) else str(self.anchor_path)
+        if is_valid:
+            self.findings.append(
+                Finding(
+                    severity="INFO",
+                    category="アンカー契約整合",
+                    file=file_label,
+                    line=None,
+                    message="不変コアアンカーはスキーマおよびセマンティック整合性規則に完全に適合しています。",
+                )
+            )
+        else:
+            for err in errors:
+                self.findings.append(
+                    Finding(
+                        severity="BLOCKER",
+                        category="アンカー契約違反",
+                        file=file_label,
+                        line=None,
+                        message=err,
+                    )
+                )
+
     def run_audit(self) -> None:
         self.load_bibliography()
+        self.audit_anchor()
         for ch in self.chapters:
             self.audit_chapter_file(ch)
         self.audit_cross_references()
@@ -508,6 +583,7 @@ def main() -> int:
     parser.add_argument("--target-dir", default="src", help="検査対象の原稿ディレクトリ (デフォルト: src)")
     parser.add_argument("--bib-file", default="bib/references.bib", help="BibTeX文献ファイルパス")
     parser.add_argument("--config-file", default="config/target_conf.yaml", help="ターゲット設定ファイルパス")
+    parser.add_argument("--anchor-file", default=None, help="不変コアアンカーJSONファイルパス (デフォルト: context/anchor.sample.json)")
     parser.add_argument("--json", action="store_true", help="JSON形式で出力する")
     parser.add_argument("--strict", action="store_true", help="警告（MAJOR/MINOR）も異常終了対象とする")
 
@@ -521,6 +597,7 @@ def main() -> int:
         target_dir=args.target_dir,
         bib_file=args.bib_file,
         config_file=args.config_file,
+        anchor_file=args.anchor_file,
     )
 
     auditor.run_audit()

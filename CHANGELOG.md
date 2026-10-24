@@ -10,6 +10,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- **SSOT Data Contract & Anchor Verification (Phase 3.1)**:
+  - `context/schema/anchor.schema.json`: ADR-0007 / ADR-0011 に準拠した不変コアアンカーの厳格な JSON Schema Draft-07。論文メタデータ、5要素構造化アブストラクト（背景・課題・提案手法・主要結果・結言）、3大貢献 $C_1, C_2, C_3$、グローバル数式記号表を定義し、`additionalProperties: false` により未承認フィールドの混入を機械的にブロック。
+  - `context/anchor.sample.json`: `sample_src/` の論文文脈を反映した形式確認用の正本サンプルデータ（タイトル、著者プレースホルダー、構造化要旨、3大貢献、数理モデル記号表）を配置。本番用 `src/` は同一処理待機として温存。
+  - `scripts/validate_anchor.py`: 独立スキーマ・セマンティックバリデータ。JSON Schema Draft-07 適合性検証、貢献ID連番チェック（C1〜C4）、数式記号・LaTeXコマンドの重複定義検知を実行。
+  - `scripts/audit_paper.py`: `--anchor-file` オプションを追加し、アンカーファイルの検証を総合論文監査パイプラインに統合。不整合検知時は重大度 `BLOCKER` として欠陥報告および終了コード 1 でブロック。
+  - `tests/test_anchor_schema.py`: pytest 単体テストスイート（正当性検証、必須プロパティ欠損検知、追加プロパティ拒絶、貢献数境界値、貢献ID形式、数式記号重複、監査スクリプト統合テストの計7件）。
+  - `docs/adr/0011-autonomous-anchor-generation-from-proposal.md`: 初期企画書・ドラフトからの対話的アンカー自律生成プロトコルと将来のAgentツール化（FastMCP化）方針を起票（Proposed）。
+  - `.github/workflows/audit-paper.yml`: CIパイプラインにアンカー形式検証ステップ（`Validate Core Anchor Schema`）を追加。
 - **Docs & Architecture**:
   - `docs/architecture.md`: システムアーキテクチャ概要、Pandoc組版パイプライン、コンポーネント図（Mermaid）、および完成形リポジトリ・ディレクトリ構成図（4層モデル対応）を策定。
   - `docs/roadmap.md`: 自律型学術論文執筆基盤への移行計画（Phase 1: 決定論的検証基盤、Phase 2: インフラ・コンテナ化、Phase 3: データ契約・FastMCP、Phase 4: 収束制御、Phase 5: 4-Agent連携、Phase 6〜: 本番論文執筆）を策定。

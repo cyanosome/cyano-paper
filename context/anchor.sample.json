@@ -1,0 +1,154 @@
+{
+  "$schema": "./schema/anchor.schema.json",
+  "paper_metadata": {
+    "title_ja": "コースナビゲーションにおけるマルチエージェント協調探索の提案と実証",
+    "title_en": "Multi-Agent Cooperative Exploration for Academic Course Navigation",
+    "target_venue": "情報処理学会 第184回 DBS / 第165回 IFAT 合同研究会",
+    "target_deadline": "2026-11-13",
+    "page_limit": 6,
+    "authors": [
+      {
+        "name_ja": "情報 太郎",
+        "name_en": "Taro JOHO",
+        "affiliation_ja": "情報学大学大学院 情報学研究科",
+        "affiliation_en": "Graduate School of Informatics, University of Informatics"
+      },
+      {
+        "name_ja": "処理 花子",
+        "name_en": "Hanako SHORI",
+        "affiliation_ja": "情報学大学大学院 情報学研究科",
+        "affiliation_en": "Graduate School of Informatics, University of Informatics"
+      }
+    ],
+    "keywords_ja": [
+      "マルチエージェントシステム",
+      "ナビゲーション",
+      "知識グラフ",
+      "履修支援"
+    ],
+    "keywords_en": [
+      "Multi-Agent System",
+      "Course Navigation",
+      "Knowledge Graph",
+      "Academic Support"
+    ],
+    "structured_abstract": {
+      "background": "近年，高等教育における学術領域の細分化と学際化が進み，学習者が自身の意欲や研究目標に適した履修コースや関連研究を適切に選択する負荷が増大している．",
+      "problem": "従来のシラバス検索システムはキーワード完全一致等に依存し，暗黙的な前提知識の解決や，探索網羅性と厳格な履修制約充足の両立が困難であった．",
+      "proposed_approach": "本研究では，広域サーベイ，前提制約検証，パス最適化の役割を分散自律エージェントに担わせるマルチエージェント協調探索アーキテクチャを提案する．",
+      "key_results": "大学シラバスの実データを用いた評価実験により，提案手法が従来手法と比較して処理レイテンシを約56%削減しつつ，制約充足率98%以上を達成することを実証した．",
+      "conclusion": "本成果により，複雑な履修計画立案における柔軟かつ高速なナビゲーションが実現され，学術探索の自律化に貢献する．"
+    }
+  },
+  "contributions": [
+    {
+      "id": "C1",
+      "title": "関心事の分離に基づく協調探索アーキテクチャの確立",
+      "claim_ja": "広域探索と制約充足の関心事を分離し，自律エージェント群が協調して動作するスケーラブルな探索パイプラインを設計した点．",
+      "claim_en": "Designed a scalable exploration pipeline decoupling broad candidate discovery from rigorous constraint validation via multi-agent cooperation.",
+      "target_section_method": "3.1, 3.3",
+      "target_section_eval": "5.2",
+      "expected_metric": "latency_reduction_ratio",
+      "target_baseline": "Baseline Exhaustive Search"
+    },
+    {
+      "id": "C2",
+      "title": "早期枝刈りを伴う制約付き最適化アルゴリズムの提案",
+      "claim_ja": "前提条件の不整合を探索初期段階で排除するプルーニング機構を実現し，無駄なLLM推論を抑制して計算効率を大幅に向上させた点．",
+      "claim_en": "Proposed a constrained path optimization algorithm with early pruning to eliminate invalid trajectories at early stages.",
+      "target_section_method": "3.4, 3.5",
+      "target_section_eval": "5.3",
+      "expected_metric": "pruned_nodes_count",
+      "target_baseline": "Greedy Search"
+    },
+    {
+      "id": "C3",
+      "title": "実シラバスデータセットを用いた客観的優位性の実証",
+      "claim_ja": "大学シラバスデータを用いた実験を通じて，提案手法が従来手法と比較して処理時間を約56%短縮し，制約充足率98%以上を達成することを実証した点．",
+      "claim_en": "Empirically validated on real syllabus datasets that the proposed method reduces latency by ~56% while maintaining a 98%+ constraint satisfaction rate.",
+      "target_section_method": "3.4",
+      "target_section_eval": "5.2, 5.3",
+      "expected_metric": "constraint_satisfaction_rate",
+      "target_baseline": "Single-Agent LLM & Baseline RAG"
+    }
+  ],
+  "global_notation_table": [
+    {
+      "symbol": "$C$",
+      "latex_cmd": "C",
+      "definition": "全コースの有限集合",
+      "type_or_domain": "Set of courses",
+      "first_introduced_section": "3.2"
+    },
+    {
+      "symbol": "$E$",
+      "latex_cmd": "E",
+      "definition": "コース間の前提履修依存関係を表す有向エッジ集合",
+      "type_or_domain": "E \\subseteq C \\times C",
+      "first_introduced_section": "3.2"
+    },
+    {
+      "symbol": "$C_{\\text{init}}$",
+      "latex_cmd": "C_{\\text{init}}",
+      "definition": "ユーザーの初期修得コース集合",
+      "type_or_domain": "C_{\\text{init}} \\subset C",
+      "first_introduced_section": "3.2"
+    },
+    {
+      "symbol": "$c_{\\text{target}}$",
+      "latex_cmd": "c_{\\text{target}}",
+      "definition": "ユーザーの目標履修コース",
+      "type_or_domain": "c_{\\text{target}} \\in C",
+      "first_introduced_section": "3.2"
+    },
+    {
+      "symbol": "$P$",
+      "latex_cmd": "P",
+      "definition": "順序付けられた有効ナビゲーションコース列",
+      "type_or_domain": "P = (p_1, p_2, \\dots, p_K)",
+      "first_introduced_section": "3.2"
+    },
+    {
+      "symbol": "$S(P)$",
+      "latex_cmd": "S(P)",
+      "definition": "候補パス P に対する総合最適性スコア関数",
+      "type_or_domain": "S: \\mathcal{P} \\to \\mathbb{R}",
+      "first_introduced_section": "3.4"
+    },
+    {
+      "symbol": "$\\text{Rel}(P, U)$",
+      "latex_cmd": "\\text{Rel}(P, U)",
+      "definition": "ユーザー U の関心・目標に対するパス P の適合度スコア",
+      "type_or_domain": "[0, 1]",
+      "first_introduced_section": "3.4"
+    },
+    {
+      "symbol": "$\\text{Div}(P)$",
+      "latex_cmd": "\\text{Div}(P)",
+      "definition": "提案パスの学術的発展性および多様性スコア",
+      "type_or_domain": "[0, 1]",
+      "first_introduced_section": "3.4"
+    },
+    {
+      "symbol": "$\\text{Cost}(P)$",
+      "latex_cmd": "\\text{Cost}(P)",
+      "definition": "履修に伴う学習負荷・必要前提コスト関数",
+      "type_or_domain": "[0, 1]",
+      "first_introduced_section": "3.4"
+    },
+    {
+      "symbol": "$\\alpha, \\beta, \\gamma$",
+      "latex_cmd": "\\alpha, \\beta, \\gamma",
+      "definition": "目的関数における適合度・多様性・コストの正規化重み係数",
+      "type_or_domain": "\\alpha + \\beta + \\gamma = 1.0",
+      "first_introduced_section": "3.4"
+    },
+    {
+      "symbol": "$L_{\\max}$",
+      "latex_cmd": "L_{\\max}",
+      "definition": "1学期あたりの最大許容履修単位数上限",
+      "type_or_domain": "\\mathbb{N}",
+      "first_introduced_section": "3.4"
+    }
+  ]
+}
