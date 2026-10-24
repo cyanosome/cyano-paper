@@ -1,6 +1,10 @@
 ﻿# build.ps1 - Windowsローカル用 Pandoc ビルドスクリプト
 $ErrorActionPreference = "Stop"
 
+# リポジトリルートへカレントディレクトリを移動
+$RepoRoot = Resolve-Path "$PSScriptRoot\..\.."
+Set-Location $RepoRoot
+
 $OutputDir = "dist"
 $OutputFile = "$OutputDir\paper_draft.docx"
 

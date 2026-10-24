@@ -27,7 +27,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - `docs/adr/0010-aider-search-replace-patching-and-git-rollback.md`: Aider互換SEARCH/REPLACE差分パッチ編集とGit自動ロールバック機構の提案（Proposed）。
 - **Tooling**:
   - `scripts/validate_mermaid.py`: Markdownドキュメント内のMermaid図を決定論的ルールで走査・検証するCLI静的リンターを配備。
-  - `audit_paper.ps1`: 各章の文字数、行数、目標バジェット達成度、相互参照整合性をワンクリックで診断・記録する監査スクリプトを新規作成。
+  - `scripts/legacy/audit_paper.ps1`: 各章の文字数、行数、目標バジェット達成度、相互参照整合性をワンクリックで診断・記録する監査スクリプトを新規作成（scripts/legacy/ へ移行）。
+- **Directory Structure & Placeholders**:
+  - `docker/pandoc/`, `docker/mcp-hub/`: コンテナDockerfile用ディレクトリ新設 (`.gitkeep`)。
+  - `services/mcp_hub/tools/`: FastMCPツール実装用ディレクトリ新設 (`.gitkeep`)。
+  - `orchestrator/`: 収束制御・ステートマシン実装用ディレクトリ新設 (`.gitkeep`)。
+  - `agents/prompts/`: 4-Agentプロンプト・RBAC定義用ディレクトリ新設 (`.gitkeep`)。
+  - `context/schema/`: SSOTデータ契約スキーマ用ディレクトリ新設 (`.gitkeep`)。
+
+### Changed
+- **Repository Organization**:
+  - ルート直下のレガシービルドスクリプト（`build.ps1`, `build.sh`, `build_sample.ps1`, `build_sample.sh`）および監査スクリプト（`audit_paper.ps1`）を `scripts/legacy/` へ移動。スクリプト実行時のリポジトリルート自動解決処理を追加。
+  - `.github/workflows/build-paper.yml`: ビルドスクリプトの移動に伴いCI実行コマンドを `scripts/legacy/` 参照へ更新。
+  - `README.md`, `docs/governance.md`, `docs/README.md`: ディレクトリ構成図およびスクリプト実行パスを整合更新。
+  - `docs/architecture.md`, `README.md`: 完成形ディレクトリ構成図にIDE層（`.antigravity/skills/`）を正式追記し、共通執筆規律スキルとしての責務を明文化。
 
 ---
 

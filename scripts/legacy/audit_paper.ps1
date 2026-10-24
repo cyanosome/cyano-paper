@@ -13,6 +13,10 @@ $ErrorActionPreference = "Stop"
 [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
 $OutputEncoding = [System.Text.Encoding]::UTF8
 
+# リポジトリルートへカレントディレクトリを移動
+$RepoRoot = Resolve-Path "$PSScriptRoot\..\.."
+Set-Location $RepoRoot
+
 Write-Host "==========================================================" -ForegroundColor Cyan
 Write-Host "  cyano-paper: 論文原稿バジェット＆ガバナンス監査" -ForegroundColor Cyan
 Write-Host "==========================================================" -ForegroundColor Cyan
