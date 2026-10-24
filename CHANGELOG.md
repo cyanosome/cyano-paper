@@ -25,7 +25,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - `docs/adr/0008-empirical-grounding-and-threats-to-validity.md`: 実験数値捏造防止と「妥当性への脅威」必須配置の提案（Proposed）。
   - `docs/adr/0009-severity-score-and-area-chair-calibration.md`: 重大度欠陥スコア U(t) と最大反復回数（T_max=3）によるArea Chair強制裁定プロトコルの提案（Proposed）。
   - `docs/adr/0010-aider-search-replace-patching-and-git-rollback.md`: Aider互換SEARCH/REPLACE差分パッチ編集とGit自動ロールバック機構の提案（Proposed）。
-- **Tooling**:
+- **Tooling & Auditing (Phase 2)**:
+  - `scripts/audit_paper.py`: Python版学術論文総合監査スクリプト（文字数バジェット、未解決引用キー突合、未定義相互参照検査、学術文体Rule R1〜R4/禁止呼称/敬体検査、妥当性への脅威検査、重大度欠陥スコア $U(t)$ 算出、JSON出力対応）。
+  - `pyproject.toml`: uv による Python ツール・依存関係・pytest 設定の管理。
+  - `.github/workflows/audit-paper.yml`: GitHub Actions CI における論文品質・引用突合および単体テスト自動化ワークフロー。
+  - `tests/test_audit_paper.py`: 未解決引用検知、禁則表現検知、相互参照検知、重大度スコア算出の pytest 単体テスト群。
   - `scripts/validate_mermaid.py`: Markdownドキュメント内のMermaid図を決定論的ルールで走査・検証するCLI静的リンターを配備。
   - `scripts/legacy/audit_paper.ps1`: 各章の文字数、行数、目標バジェット達成度、相互参照整合性をワンクリックで診断・記録する監査スクリプトを新規作成（scripts/legacy/ へ移行）。
 - **Directory Structure & Placeholders**:

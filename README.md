@@ -166,9 +166,19 @@ powershell -ExecutionPolicy Bypass -File .\scripts\legacy\build.ps1
 
 ### 5.1 文字数・バジェット・相互参照の自動監査
 
-各章の文字数や6ページ制限に対する進捗、未定義参照、禁止用語（「本システム」等）の混入を以下のスクリプトで即座に診断できます：
+各章の文字数や6ページ制限に対する進捗、未解決引用（`[?]`）、未定義参照、学術禁則表現（Rule R1〜R4、禁止呼称、敬体）の混入を以下のスクリプトで即座に総合診断できます：
 
-```powershell
+```bash
+# Python 総合監査（推奨・クロスプラットフォーム）
+uv run python scripts/audit_paper.py
+
+# JSON 出力（CI・エージェント連携用）
+uv run python scripts/audit_paper.py --json
+
+# 単体テストの実行
+uv run pytest -v
+
+# Windows PowerShell レガシー実行
 powershell -ExecutionPolicy Bypass -File .\scripts\legacy\audit_paper.ps1
 ```
 
