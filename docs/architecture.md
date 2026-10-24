@@ -164,7 +164,7 @@ reserch_course_navi/
 │       └── agent-coordination.md  # Task Board 排他制御・6Pバジェット・コンテキスト局所化
 │
 ├── proxy/                         # [Phase 2] Traefik L7 リバースプロキシ基盤
-│   ├── compose.yaml               # Traefik本体のコンテナ定義 (network: gateway)
+│   ├── compose.yaml               # Traefik本体のコンテナ定義 (network: rcn-edge-net, socket-proxy-net)
 │   ├── traefik.yaml               # ルーティング・ログ・ダッシュボード設定
 │   └── .env.sample                # ドメイン・タイムゾーン・認証設定サンプル
 │
@@ -272,6 +272,40 @@ reserch_course_navi/
 | **Layer 4: 決定論的MCPツール群** | `docker/`, `services/mcp_hub/` | FastMCP サーバー (BibTeX突合、SQLite実測値参照、Pandocビルド、Git差分パッチ) |
 | **DataStore & Deliverables** | `src/`, `bib/`, `assets/`, `dist/` | 論文Markdown原稿、書誌情報、図表、組版設定、最終提出用Word/PDF成果物 |
 | **Governance & Tooling** | `docs/`, `scripts/`, `.github/` | ADR・ロードマップ等の設計書、Python監査スクリプト、CI/CDワークフロー |
+
+#### 2.3 ネットワーク分離トポロジー (Network Isolation Topology: Pattern A)
+
+本システムでは、開発・実行環境におけるセキュリティ堅牢性と同一ホスト上の他プロジェクトとの干渉・ポート衝突を防止するため、グローバル共有ネットワーク（例: `gateway`）ではなく、**プロジェクト固有の完全分離ネットワーク（パターンA）** を採用しています。
+
+```mermaid
+flowchart TD
+    subgraph Host ["ホスト環境 (Docker Host)"]
+        DockerSock["/var/run/docker.sock<br/>(Docker Daemon API)"]
+        Browser["ブラウザ / クライアント<br/>(http://app.localhost / traefik.app.localhost)"]
+    end
+
+    subgraph NetEdge ["プロジェクト専用 L7 エッジネットワーク (rcn-edge-net)"]
+        Traefik["Traefik v3 (L7 リバースプロキシ)<br/>Ports: 80, 443<br/>BasicAuth 認証保護"]
+        MCP_Container["[Phase 3] FastMCP サーバー群<br/>(mcp-hub: literature, sqlite, git, pandoc)"]
+    end
+
+    subgraph NetSocket ["内部閉鎖ネットワーク (socket-proxy-net / internal: true)"]
+        SocketProxy["docker-socket-proxy (Tecnativa)<br/>・read-only docker.sock<br/>・POST=0 (書込遮断)<br/>・cap_drop: ALL"]
+    end
+
+    Browser -->|"HTTP (Port 80/443)"| Traefik
+    Traefik <-->|"SSE / HTTP"| MCP_Container
+    Traefik -->|"TCP:2375 (API読取専用)"| SocketProxy
+    SocketProxy -->|"ro volume"| DockerSock
+```
+
+* **`rcn-edge-net` (プロジェクト専用 L7 エッジネットワーク)**:
+  - Docker Compose 起動時に自動生成される専用ブリッジネットワーク。同一ホスト上の他プロジェクトや別コンテナからの水平移動（Lateral Movement）攻撃を防御。
+  - Traefik および外部公開・ルーティング対象となるアプリケーションコンテナ（Phase 3 の FastMCP サーバー等）が接続。
+* **`socket-proxy-net` (内部閉鎖ネットワーク / `internal: true`)**:
+  - 外部ネットワークおよびインターネットから物理遮断された完全内部ネットワーク。
+  - `tecnativa/docker-socket-proxy` と Traefik のみで共有。
+  - Docker ソケット（`/var/run/docker.sock`）への書き込みAPI（コンテナ作成・削除等）を `POST=0` で遮断し、万一 Traefik が侵害された場合でもホスト権限昇格を防止。
 
 ---
 
@@ -439,8 +473,8 @@ flowchart TD
 
 ```mermaid
 flowchart LR
-    P1["Phase 1<br/>決定論的検証基盤<br/>(完了)"] --> P2["Phase 2<br/>インフラ & コンテナ化<br/>(次期)"]
-    P2 --> P3["Phase 3<br/>データ契約 & FastMCP<br/>(予定)"]
+    P1["Phase 1<br/>決定論的検証基盤<br/>(完了)"] --> P2["Phase 2<br/>インフラ & コンテナ化<br/>(完了)"]
+    P2 --> P3["Phase 3<br/>データ契約 & FastMCP<br/>(次期)"]
     P3 --> P4["Phase 4<br/>収束制御 & オーケストレーション<br/>(予定)"]
     P4 --> P5["Phase 5<br/>4-Agent & 自律ループ検証<br/>(予定)"]
     P5 -.-> P6["Phase 6〜<br/>本番論文執筆・投稿<br/>(詳細未決定)"]
@@ -449,8 +483,8 @@ flowchart LR
 | フェーズ | 主な構築対象と技術スタック | 達成すべき Exit Criteria | 関連ADR |
 | :--- | :--- | :--- | :--- |
 | **Phase 1**<br>(完了済) | ・章別Markdown分割管理<br>・Pandoc + pandoc-crossref + Word自動組版<br>・GitHub Actions CI (Ubuntu 24.04)<br>・監査スクリプト (`audit_paper.ps1`, `scripts/validate_mermaid.py`)<br>・アーキテクチャ設計・ADR-0001〜0010策定 | ・CLIおよびCI経由で学会準拠Word原稿が正常出力されること。<br>・文字数バジェットと未定義図表参照が機械検知できること。<br>・4層アーキテクチャおよびADRが受理・起票されていること。 | [ADR-0001](adr/0001-adopt-pandoc-word-pipeline.md)〜[0010](adr/0010-aider-search-replace-patching-and-git-rollback.md) |
-| **Phase 2**<br>(次期予定) | ・Pandoc / Crossref / 日本語フォント Dockerfile<br>・Traefik による L7 リバースプロキシ Compose<br>・クロスプラットフォームPython監査スクリプト (`scripts/audit_paper.py`) | ・Docker環境から学会準拠Word原稿が正常ビルドできること。<br>・未登録引用キーおよび禁則表現の静的ブロックが動作すること。 | [ADR-0003](adr/0003-pin-github-actions-ubuntu2404-runner.md)<br>[ADR-0005](adr/0005-4-agent-architecture-and-mcp-infrastructure.md) |
-| **Phase 3**<br>(予定) | ・不変コアアンカー (`anchor.json`) スキーマ化 (SSOT)<br>・FastMCPサーバー (Dockerコンテナ)<br>・BibTeX検索, SQLite実測値参照, Pandocビルドツール<br>・Aider型 SEARCH/REPLACE 差分パッチエンジン & Gitロールバック | ・`anchor.json` のスキーマ検証によるハルシネーション遮断。<br>・第5章数値とSQLite実測値の100%一致。<br>・差分パッチ適用失敗時の安全な自動ロールバック。 | [ADR-0007](adr/0007-immutable-core-anchor-and-triangular-alignment.md)<br>[ADR-0008](adr/0008-empirical-grounding-and-threats-to-validity.md)<br>[ADR-0010](adr/0010-aider-search-replace-patching-and-git-rollback.md) |
+| **Phase 2**<br>(完了済) | ・Pandoc / Crossref / 日本語フォント Dockerfile<br>・Traefik による L7 リバースプロキシ Compose (rcn-edge-net)<br>・docker-socket-proxy によるデーモン保護<br>・クロスプラットフォームPython総合監査スクリプト (`scripts/audit_paper.py`) | ・Docker環境から学会準拠Word原稿が再現ビルドできること。<br>・未登録引用キーおよび禁則表現の静的ブロックが動作すること。<br>・rcn-edge-net 分離および socket-proxy 閉鎖環境が確立していること。 | [ADR-0003](adr/0003-pin-github-actions-ubuntu2404-runner.md)<br>[ADR-0005](adr/0005-4-agent-architecture-and-mcp-infrastructure.md) |
+| **Phase 3**<br>(次期予定) | ・不変コアアンカー (`anchor.json`) スキーマ化 (SSOT)<br>・FastMCPサーバー (Dockerコンテナ)<br>・BibTeX検索, SQLite実測値参照, Pandocビルドツール<br>・Aider型 SEARCH/REPLACE 差分パッチエンジン & Gitロールバック | ・`anchor.json` のスキーマ検証によるハルシネーション遮断。<br>・第5章数値とSQLite実測値の100%一致。<br>・差分パッチ適用失敗時の安全な自動ロールバック。 | [ADR-0007](adr/0007-immutable-core-anchor-and-triangular-alignment.md)<br>[ADR-0008](adr/0008-empirical-grounding-and-threats-to-validity.md)<br>[ADR-0010](adr/0010-aider-search-replace-patching-and-git-rollback.md) |
 | **Phase 4**<br>(予定) | ・重大度スコア $U(t)$ 算出ロジック (BLOCKER/MAJOR/MINOR)<br>・三角論理突合プロトコル（第1章貢献 ↔ 第5章実測値 ↔ 第6章結言）<br>・最大3反復 ($T_{\max}=3$) オーケストレーターCLI (ステートマシン)<br>・Scope Calibration (貢献トーン引き下げ裁定) | ・意図的な矛盾や架空引用を含むテスト原稿が3反復以内に自動収束・修正されること。<br>・先祖返り・編集停滞時のAC強制裁定が動作すること。 | [ADR-0009](adr/0009-severity-score-and-area-chair-calibration.md) |
 | **Phase 5**<br>(予定) | ・4-Agent (Research, Writing, Review, Area Chair) プロンプト & RBAC定義<br>・Antigravity カスタムスキル / MCP 接続定義 (`mcp.json`)<br>・サンプル原稿による自律ループ検証 | ・4エージェントが権限を逸脱せずTraefik経由でツール連携すること。<br>・サンプル章の自律執筆・査読改善が正常完了すること。 | [ADR-0005](adr/0005-4-agent-architecture-and-mcp-infrastructure.md)<br>[ADR-0006](adr/0006-academic-rewrite-rules-and-citation-verification.md) |
 | **Phase 6〜**<br>(詳細未決定) | ・本番論文執筆（IPSJ DBS/IFAT合同研究会 6ページ厳格遵守）<br>・実データ実験・Inside-Out執筆・査読収束・投稿・発表準備 | ・Phase 5完了後に詳細マイルストーンを策定。 | [ADR-0002](adr/0002-inside-out-writing-and-task-lock.md)<br>[ADR-0004](adr/0004-ssot-context-and-terminology-governance.md) |

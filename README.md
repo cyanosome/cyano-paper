@@ -35,7 +35,7 @@ reserch_course_navi/
 │   └── agent-coordination.md       # Task Board 排他制御・6Pバジェット・局所化
 │
 ├── proxy/                          # [Phase 2] Traefik L7 リバースプロキシ基盤
-│   ├── compose.yaml                # Traefik本体のコンテナ定義 (network: gateway)
+│   ├── compose.yaml                # Traefik本体のコンテナ定義 (network: rcn-edge-net, socket-proxy-net)
 │   ├── traefik.yaml                # ルーティング・ログ・ダッシュボード設定
 │   └── .env.sample                 # 環境変数サンプル
 │

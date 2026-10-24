@@ -15,8 +15,8 @@
 
 ```mermaid
 flowchart LR
-    P1["Phase 1<br/>決定論的検証基盤<br/>(完了)"] --> P2["Phase 2<br/>インフラ & コンテナ化<br/>(次期)"]
-    P2 --> P3["Phase 3<br/>データ契約 & FastMCP<br/>(予定)"]
+    P1["Phase 1<br/>決定論的検証基盤<br/>(完了)"] --> P2["Phase 2<br/>インフラ & コンテナ化<br/>(完了)"]
+    P2 --> P3["Phase 3<br/>データ契約 & FastMCP<br/>(次期)"]
     P3 --> P4["Phase 4<br/>収束制御 & オーケストレーション<br/>(予定)"]
     P4 --> P5["Phase 5<br/>4-Agent & 自律ループ検証<br/>(予定)"]
     P5 -.-> P6["Phase 6〜<br/>本番論文執筆・投稿<br/>(詳細未決定)"]
@@ -25,8 +25,8 @@ flowchart LR
 | フェーズ | 主な目標 | 主成果物 | ステータス | 関連ADR |
 | :--- | :--- | :--- | :---: | :--- |
 | **Phase 1** | 決定論的検証基盤・ドキュメント体系の確立（現行実装） | `build.ps1`, `audit_paper.ps1`, `templates/ipsj_sig.docx`, ADR-0001〜0010 | **完了 (Done)** | [ADR-0001](adr/0001-adopt-pandoc-word-pipeline.md)〜[0010](adr/0010-aider-search-replace-patching-and-git-rollback.md) |
-| **Phase 2** | インフラ層・ビルド基盤のコンテナ化 | `Dockerfile`, `docker-compose.yml`, `traefik.yml`, `scripts/audit_paper.py` | **未着手 (Next)** | [ADR-0003](adr/0003-pin-github-actions-ubuntu2404-runner.md), [ADR-0005](adr/0005-4-agent-architecture-and-mcp-infrastructure.md) |
-| **Phase 3** | データ契約とMCPツールの実装 | `schema/anchor.schema.json`, FastMCPサーバー (`mcp-hub`), 各種ツール群 | **未着手 (Todo)** | [ADR-0007](adr/0007-immutable-core-anchor-and-triangular-alignment.md), [ADR-0008](adr/0008-empirical-grounding-and-threats-to-validity.md), [ADR-0010](adr/0010-aider-search-replace-patching-and-git-rollback.md) |
+| **Phase 2** | インフラ層・ビルド基盤のコンテナ化 | `docker/pandoc/Dockerfile`, `compose.yaml`, `proxy/`, `scripts/audit_paper.py` | **完了 (Done)** | [ADR-0003](adr/0003-pin-github-actions-ubuntu2404-runner.md), [ADR-0005](adr/0005-4-agent-architecture-and-mcp-infrastructure.md) |
+| **Phase 3** | データ契約とMCPツールの実装 | `schema/anchor.schema.json`, FastMCPサーバー (`mcp-hub`), 各種ツール群 | **次期 (Next)** | [ADR-0007](adr/0007-immutable-core-anchor-and-triangular-alignment.md), [ADR-0008](adr/0008-empirical-grounding-and-threats-to-validity.md), [ADR-0010](adr/0010-aider-search-replace-patching-and-git-rollback.md) |
 | **Phase 4** | 収束制御・オーケストレーション基盤 | 収束スコア $U(t)$ 計算器, 三角論理突合機, オーケストレーターCLI | **未着手 (Todo)** | [ADR-0007](adr/0007-immutable-core-anchor-and-triangular-alignment.md), [ADR-0009](adr/0009-severity-score-and-area-chair-calibration.md) |
 | **Phase 5** | エージェント定義とAntigravity連携 | 4エージェント定義, `mcp.json`, 自律反復ベンチマークハーネス | **未着手 (Todo)** | [ADR-0005](adr/0005-4-agent-architecture-and-mcp-infrastructure.md), [ADR-0006](adr/0006-academic-rewrite-rules-and-citation-verification.md) |
 | **Phase 6〜** | 論文執筆・評価実験・組版収束・研究会発表 | `src/*.md`, `dist/paper_draft.docx`, 発表スライド | **詳細未決定 (TBD)** | [ADR-0002](adr/0002-inside-out-writing-and-task-lock.md), [ADR-0004](adr/0004-ssot-context-and-terminology-governance.md) |
@@ -53,22 +53,30 @@ flowchart LR
 
 ---
 
-### Phase 2: インフラ層・ビルド基盤のコンテナ化
+### Phase 2: インフラ層・ビルド基盤のコンテナ化（完了）
 - **目的**: 実行環境差異（Windows/Linux、PowerShell文字エンコーディング等）を排除し、TraefikリバースプロキシおよびDockerコンテナによる再現可能なビルド・監査環境を構築する。
 - **実施内容**:
-  - [ ] **Pandoc/Crossrefコンテナの作成**:
-    - `pandoc`, `pandoc-crossref`, 日本語フォント（IPAexフォント、原ノ味フォント）を含む `Dockerfile` の作成。
-    - Windowsホストとの共有ボリュームマウント（`.docx` ファイル排他ロック対策を含む）の設定。
-  - [ ] **Traefikプロキシ環境の構築**:
-    - `docker-compose.yml` および `traefik.yml` によるリバースプロキシ層の配備。
-    - L7ルーティング、単一ポート集約、ヘルスチェックの設定。
-  - [ ] **Python監査スクリプトの整備 (`scripts/audit_paper.py`)**:
-    - `audit_paper.ps1` のロジックをクロスプラットフォーム（Python 3.11+）に移植。
-    - 客観的学術表現リライト規則（推量動詞の排除、感情的副詞の数値化、常体統一）の静的検査。
-    - 本文内引用キー `[@citation_key]` と `bib/references.bib` の決定論的突合による未解決引用 `[?]` のビルド前遮断。
+  - [x] **Pandoc/Crossrefコンテナの作成**:
+    - `pandoc` (3.1.11.1), `pandoc-crossref` (v0.3.17.1), 日本語フォント（IPAexフォント、Noto CJKフォント）を含むマルチステージ `Dockerfile`（実測SHA256ハッシュ検証、非root UID 1000 実行）の作成。
+    - エントリポイントスクリプト (`docker/pandoc/entrypoint.sh`) による `build` / `build-sample` / 任意引数の決定論的ディスパッチ。
+    - Windowsホストとの共有ボリュームマウント (`compose.yaml`) の設定。
+  - [x] **Traefikプロキシ環境・ネットワーク分離の構築 (Pattern A)**:
+    - プロジェクト専用ネットワーク `rcn-edge-net` による L7 エッジ分離（他プロジェクトとの干渉・水平移動攻撃の防御）。
+    - `tecnativa/docker-socket-proxy` 導入と内部専用ネットワーク `socket-proxy-net` (`internal: true`) による Docker デーモン保護 (`POST=0`, 読取専用, `cap_drop: ALL`)。
+    - Traefik v3 コンテナの最小権限ハードニング (`read_only: true`, `security_opt`, `cap_drop: ALL`, `tmpfs: /tmp`)。
+    - Traefik ダッシュボードの BasicAuth 認証保護およびポート 8080 露出撤廃。
+  - [x] **Python総合監査スクリプトの整備 (`scripts/audit_paper.py`)**:
+    - `audit_paper.ps1` のロジックをクロスプラットフォーム（Python 3.11+, `uv`）に完全移植・拡張。
+    - 本文内引用キー `[@citation_key]` と `bib/references.bib` の決定論的突合（ADR-0006）。
+    - 相互参照ラベル（`@fig:`, `@tbl:`, `@eq:`）の未定義・重複検査。
+    - 客観的学術表現リライト規則（Rule R1〜R4: 推量排除・感情的副詞数値化・サ変簡潔化・常体統一・禁止呼称検知）。
+    - 妥当性への脅威（Threats to Validity / ADR-0008）の静的検出。
+    - 重大度欠陥スコア $U(t)$ 算出（ADR-0009）および JSON 出力機能。
+    - pytest による単体テスト群 (`tests/test_audit_paper.py` / 8件全パス) および GitHub Actions CI 連携 (`.github/workflows/audit-paper.yml`) の配備。
 - **Exit Criteria (達成基準)**:
-  - `docker compose run --rm pandoc` によりホスト環境非依存で学会準拠 `.docx` が生成されること。
-  - `python scripts/audit_paper.py` が未登録引用キーおよび禁則表現を決定論的にブロックできること。
+  - [x] `docker compose run --rm pandoc build` によりホスト環境非依存で学会準拠 `.docx` が生成されること。
+  - [x] `uv run python scripts/audit_paper.py` が未登録引用キーおよび禁則表現を決定論的にブロックできること。
+  - [x] Traefik + docker-socket-proxy + `rcn-edge-net` によるセキュアな L7 プロキシ環境が定義・検証されていること。
 
 ---
 

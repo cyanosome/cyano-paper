@@ -42,6 +42,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - `docker/pandoc/Dockerfile`: セキュリティハードニング版多段ビルド（Pandoc 3.1.11.1 + pandoc-crossref v0.3.17.1 + IPAex/Notoフォント、実測SHA256ハッシュ検証、非rootユーザー UID 1000 実行）。
   - `docker/pandoc/entrypoint.sh`: 本番原稿（`build`）、サンプル原稿（`build-sample`）、任意引数パススルーを切り替える決定論的エントリポイント。
   - `compose.yaml`: アプリケーション層 Compose 定義（Pandoc コンテナの単体・バッチ実行対応）。
+- **Network Isolation & Security Hardening (Phase 2)**:
+  - `proxy/compose.yaml`, `proxy/traefik.yaml`: プロジェクト専用ネットワーク `rcn-edge-net` の導入（Pattern A: プロジェクト単位の完全ネットワーク分離）。同一ホスト上の他コンテナからの水平移動（Lateral Movement）攻撃の抑止。
+  - `proxy/compose.yaml`: `tecnativa/docker-socket-proxy` による Docker ソケット保護（read-only `/var/run/docker.sock` マウント、`POST=0` による書き込みAPI遮断、`cap_drop: ALL`）。
+  - `proxy/compose.yaml`: 内部閉鎖ネットワーク `socket-proxy-net` (`internal: true`) によるソケットプロキシと Traefik 間の完全閉域通信。
+  - `proxy/compose.yaml`: Traefik コンテナの最小権限ハードニング（`read_only: true`, `security_opt: no-new-privileges:true`, `cap_drop: ALL`, `cap_add: NET_BIND_SERVICE`, `tmpfs: /tmp`）。
+  - `proxy/compose.yaml`, `proxy/.env.sample`: Traefik ダッシュボードの BasicAuth 認証保護（`${DASHBOARD_AUTH}`）およびホストルールルーティング（`Host('traefik.app.localhost')`）。未保護ポート 8080 のホスト露出を完全撤廃。
+  - `docs/architecture.md`: ネットワーク分離トポロジー図（Pattern A: `rcn-edge-net` と `socket-proxy-net`）および説明の追記。
+  - `docs/roadmap.md`, `docs/architecture.md`: Phase 2（インフラ層・ビルド基盤のコンテナ化）の完了および Exit Criteria 充足の反映。Phase 3（データ契約・FastMCP）へのステータス更新。
 
 ### Changed
 - **Repository Organization**:
