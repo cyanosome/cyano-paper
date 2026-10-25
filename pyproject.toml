@@ -5,8 +5,13 @@ description = "Autonomous Academic Paper Co-Writing and Auditing Pipeline"
 readme = "README.md"
 requires-python = ">=3.11"
 dependencies = [
+    "httpx>=0.27.0",
     "jsonschema>=4.20.0",
+    "mcp[cli]>=1.0.0",
+    "pydantic-settings>=2.0.0",
     "pyyaml>=6.0.2",
+    "starlette>=0.38.0",
+    "uvicorn>=0.30.0",
 ]
 
 [dependency-groups]
