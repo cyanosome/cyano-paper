@@ -1,0 +1,50 @@
+# tests/test_pandoc_tool.py - PandocTool (Build MCP) 単体テスト
+from __future__ import annotations
+
+from pathlib import Path
+import pytest
+from mcp.server.mcpserver import MCPServer
+from services.mcp_hub.tools.pandoc_tool import PandocTool
+
+
+@pytest.fixture
+def repo_root() -> Path:
+    return Path(__file__).resolve().parent.parent
+
+
+@pytest.fixture
+def pandoc_tool(repo_root: Path) -> PandocTool:
+    return PandocTool(workspace_root=repo_root)
+
+
+def test_inspect_draft(pandoc_tool: PandocTool):
+    """Word 生成物の検査機能の検証"""
+    server = MCPServer("test-pandoc")
+    pandoc_tool.register(server)
+
+    inspect_func = next(t.fn for t in server._tool_manager.list_tools() if t.name == "pandoc_inspect_draft")
+
+    # sample_draft.docx の検査 (既に Phase 2 で生成済み)
+    res = inspect_func(target="sample")
+    assert res["target"] == "sample"
+    assert res["filename"] == "sample_draft.docx"
+    if res["exists"]:
+        assert res["size_kb"] > 0
+
+
+def test_check_page_budget(pandoc_tool: PandocTool):
+    """原稿の文字数・図表数から 6P ページ数バジェットを判定する機能の検証"""
+    server = MCPServer("test-pandoc")
+    pandoc_tool.register(server)
+
+    budget_func = next(t.fn for t in server._tool_manager.list_tools() if t.name == "pandoc_check_page_budget")
+
+    # sample_src のバジェット検査
+    res = budget_func(target_dir="sample_src")
+    assert res["success"] is True
+    assert res["target_dir"] == "sample_src"
+    assert res["total_chars"] > 5000
+    assert res["estimated_pages"] > 0
+    assert res["page_limit"] == 6.0
+    assert res["status"] in ["適正 (ON_TRACK)", "不足 (UNDER_BUDGET)", "超過 (OVER_BUDGET)"]
+    assert len(res["chapters"]) >= 7

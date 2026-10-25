@@ -10,6 +10,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- **4 Deterministic FastMCP Tools Implementation & SSE Gateway Verification (Phase 3.3 & Phase 3.4)**:
+  - `services/mcp_hub/tools/bibtex_tool.py`: `BibTeXTool` による文献検索・書誌詳細取得・本文内引用突合バリデーション（ADR-0006）。`sample_src/bib/references.bib` に基づく決定論的検証を提供。
+  - `services/mcp_hub/tools/metrics_tool.py`: `MetricsTool` による読取専用クエリ (`PRAGMA query_only = ON`、正規表現による破壊的SQLの二重遮断)、実験サマリ取得、主張数値の裏付け自動検証（ADR-0008）。`scripts/init_experiments_db.py` により初期化された SQLite 実験データベース (`data/experiments.db`) と接続。
+  - `services/mcp_hub/tools/pandoc_tool.py`: `PandocTool` による中間ドラフト検査、文字数・図表要素に基づくページ数バジェット（4〜8P、6P上限）高速推計、Docker Compose 経由での Word ビルド実行（ADR-0001）。
+  - `services/mcp_hub/tools/patch_tool.py`: `PatchTool` による Aider 互換 `<<<<<<< SEARCH ... ======= ... >>>>>>> REPLACE` 形式のピンポイント差分プレビュー、適用、および自動コミット（ADR-0010）。厳格な一意一致規則（Unique Exact Match Rule）、パッチ適用失敗・構文破壊検知時の `git revert HEAD --no-edit` 自動ロールバック、パス走査防御を実装。
+  - `services/mcp_hub/registry.py`: `ToolRegistry` に上記4つの具象ツールクラスをマウントし、計5クラス（14個の公開MCPツール関数）を自動ロード。
+  - `tests/test_bibtex_tool.py`, `tests/test_metrics_tool.py`, `tests/test_pandoc_tool.py`, `tests/test_patch_tool.py`, `tests/test_mcp_tools_integration.py`: 計13件の新規 pytest 単体テストスイートを追加（全32件オールパス）。
+  - Traefik リバースプロキシとの連携検証: Dockerネットワーク `rcn-edge-net` 経由での `http://localhost/mcp/health`（HTTP 200 OK, 稼働ツール数 5）および `http://localhost/mcp/sse`（SSE ストリーム接続確立・セッションID発行）の完全疎通を確認。
+- **FastMCP Server Infrastructure & Containerization (Phase 3.2)**:
+  - `services/mcp_hub/server.py`: FastMCP (MCPServer 2.x) によるメインサーバーエントリーポイント。SSE / Streamable HTTP サーバー起動、死活監視用 `/health` エンドポイント、ライフサイクル管理を実装。
+  - `services/mcp_hub/config.py`: Pydantic Settings による環境設定モジュール（`MCP_HOST`, `MCP_PORT`, `MCP_LOG_LEVEL`, `MCP_WORKSPACE_ROOT`, `MCP_TRANSPORT` 等の柔軟な環境変数オーバーライド）。
+  - `services/mcp_hub/registry.py`: ツールのプラグインレジストリ（`ToolRegistry`）。組み込みシステム情報ツール `system_info` を搭載し、次フェーズでの具象ツール追加を疎結合化。
+  - `services/mcp_hub/tools/base.py`: すべての決定論的ツールのインターフェース規約を定める抽象基底クラス `BaseTool` の定義。
+  - `docker/mcp-hub/Dockerfile`: セキュリティハードニング版 Dockerfile（`python:3.12-slim`、非特権ユーザー `appuser:1000`、git/sqlite3/curl 同梱、コード内包と開発時ボリュームバインド双方のサポート）。
+  - `docker/mcp-hub/requirements.txt`: コンテナ内用依存関係定義。
+  - `compose.yaml`: `mcp-hub` サービスの定義、プロジェクト分離ネットワーク `rcn-edge-net` 連携、Traefik デュアルルーティング（パスベース `/mcp` + ホストベース `mcp.app.localhost`）、ヘルスチェック設定。
+  - `tests/test_mcp_hub_server.py`: 設定ロード、レジストリ動的登録、サーバー初期化、`/health` エンドポイント応答の単体テスト群（4件全パス、累計19件全パス）。
 - **SSOT Data Contract & Anchor Verification (Phase 3.1)**:
   - `context/schema/anchor.schema.json`: ADR-0007 / ADR-0011 に準拠した不変コアアンカーの厳格な JSON Schema Draft-07。論文メタデータ、5要素構造化アブストラクト（背景・課題・提案手法・主要結果・結言）、3大貢献 $C_1, C_2, C_3$、グローバル数式記号表を定義し、`additionalProperties: false` により未承認フィールドの混入を機械的にブロック。
   - `context/anchor.sample.json`: `sample_src/` の論文文脈を反映した形式確認用の正本サンプルデータ（タイトル、著者プレースホルダー、構造化要旨、3大貢献、数理モデル記号表）を配置。本番用 `src/` は同一処理待機として温存。

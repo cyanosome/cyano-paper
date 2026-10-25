@@ -182,12 +182,16 @@ reserch_course_navi/
 ├── services/                      # [Phase 3] FastMCP サーバー実装 (ビジネスロジック)
 │   └── mcp_hub/
 │       ├── __init__.py
-│       ├── server.py              # Traefik と SSE で通信する FastMCP メインサーバー
+│       ├── config.py              # サーバー環境設定 (Pydantic Settings: host, port, path)
+│       ├── registry.py            # 動的ツールローダー・プラグインレジストリ
+│       ├── server.py              # Traefik と SSE で通信する FastMCP メインサーバー (/health 内蔵)
 │       └── tools/                 # エージェントに提供する最小権限ツール群
-│           ├── bibtex_tool.py     # 文献検索・references.bib 突合 (ADR-0006)
-│           ├── metrics_tool.py    # SQLite/CSV 実測値参照 (ADR-0008)
-│           ├── pandoc_tool.py     # コンテナ内 Word ビルド・P数監査
-│           └── patch_tool.py      # Aider互換 SEARCH/REPLACE 差分パッチ (ADR-0010)
+│           ├── __init__.py
+│           ├── base.py            # ツール共通基底クラス (BaseTool 抽象仕様)
+│           ├── bibtex_tool.py     # [Phase 3] 文献検索・references.bib 突合 (ADR-0006)
+│           ├── metrics_tool.py    # [Phase 3] SQLite/CSV 実測値参照 (ADR-0008)
+│           ├── pandoc_tool.py     # [Phase 3] コンテナ内 Word ビルド・P数監査 (ADR-0001)
+│           └── patch_tool.py      # [Phase 3] Aider互換 SEARCH/REPLACE 差分パッチ (ADR-0010)
 │
 ├── orchestrator/                  # [Phase 4] 収束制御・ステートマシンエンジン
 │   ├── __init__.py
@@ -251,7 +255,8 @@ reserch_course_navi/
 │
 ├── tests/                         # [Phase 2/3] pytest 自動テストスイート
 │   ├── test_audit_paper.py        # 論文監査・文体・引用ゲートテスト
-│   └── test_anchor_schema.py      # [Phase 3] アンカーJSON Schema・整合性テスト
+│   ├── test_anchor_schema.py      # [Phase 3] アンカーJSON Schema・整合性テスト
+│   └── test_mcp_hub_server.py     # [Phase 3] FastMCP サーバー基盤・レジストリ・ヘルスチェックテスト
 │
 ├── docs/                          # ドキュメント体系ポータル
 │   ├── README.md                  # ドキュメント全体目次

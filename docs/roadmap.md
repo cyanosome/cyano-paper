@@ -80,29 +80,37 @@ flowchart LR
 
 ---
 
-### Phase 3: データ契約とMCPツールの実装 (進行中: 3.1完了)
+### Phase 3: データ契約とMCPツールの実装 (完了)
 - **目的**: LLMのハルシネーションを構造的に排除するため、不変コアアンカー（SSOT）をスキーマ化し、各エージェントが必要な情報のみに最小権限でアクセスできる FastMCP ツール群を実装する。
 - **実施内容**:
-  - [x] **不変コアアンカー (`anchor.schema.json`) のスキーマ定義と実体化 (ADR-0007 / ADR-0011)**:
+  - [x] **不変コアアンカー (`anchor.schema.json`) のスキーマ定義と実体化 (ADR-0007 / ADR-0011 / 完了)**:
     - JSON Schema (`context/schema/anchor.schema.json`) の策定（論文タイトル、5要素構造化要旨、3大貢献 C1〜C3、グローバル数式記号表、`additionalProperties: false` 厳格制約）。
     - 形式確認用正本サンプルデータ (`context/anchor.sample.json`) の配置と `context/research_context.md` の同期（本番 `src/` は同一処理待機として温存）。
     - 独立スキーマ・セマンティックバリデータ (`scripts/validate_anchor.py`) の配備。
     - 総合論文監査スクリプト (`scripts/audit_paper.py`) へのアンカー検証統合（`--anchor-file`、BLOCKER検知）。
-    - 包括的単体テストスイート (`tests/test_anchor_schema.py` 7件全パス、全15件パス) の配備。
+    - 包括的単体テストスイート (`tests/test_anchor_schema.py` 7件全パス) の配備。
     - 企画書からの対話的アンカー自律生成プロトコルと将来のAgentツール化方針の策定（ADR-0011 起票）。
-  - [ ] **FastMCP サーバーの構築 (Dockerコンテナ)**:
-    - **BibTeX/文献検索ツール (Literature MCP)**: `bib/references.bib` のキー検索・書誌情報検証。
-    - **SQLite実測値参照ツール (Metrics MCP / ADR-0008)**: 実験ログ（SQLite/CSV）への読取専用クエリ、数値裏付け検証。
-    - **Pandocビルドツール (Build MCP)**: コンテナ内での中間章ビルド、Wordページ数バジェット（4〜8P）検査。
+  - [x] **FastMCP サーバー基盤の構築とコンテナ化 (ADR-0005 / 完了)**:
+    - `services/mcp_hub/` モジュール設計（`server.py`, `config.py`, `registry.py`, `tools/base.py` 抽象基底クラス）。
+    - 組み込み `/health` エンドポイントによる死活監視・稼働ツール数モニタリング。
+    - `docker/mcp-hub/Dockerfile`: セキュリティハードニング版コンテナ（非特権ユーザー UID 1000、`git`, `sqlite3`, `curl` 同梱、`python:3.12-slim`）。
+    - `compose.yaml`: `mcp-hub` サービスの定義、`rcn-edge-net` ネットワーク連携、Traefik デュアルルーティング（パスベース `/mcp` + ホストベース `mcp.app.localhost`）、ヘルスチェック設定。
+    - 単体テストスイート (`tests/test_mcp_hub_server.py` 4件全パス、全19件パス) の配備。
+  - [x] **4大決定論的 FastMCP ツールの実装 (ADR-0006, ADR-0008, ADR-0010 / 完了)**:
+    - **BibTeX/文献検索ツール (Literature MCP / ADR-0006)**: `services/mcp_hub/tools/bibtex_tool.py` によるキー検索・書誌詳細取得・本文内引用検証。
+    - **SQLite実測値参照ツール (Metrics MCP / ADR-0008)**: `services/mcp_hub/tools/metrics_tool.py` による読取専用クエリ (`PRAGMA query_only = ON` + 破壊的SQLブロック)、実験サマリ取得、主張数値の裏付け自動検証 (`data/experiments.db`)。
+    - **Pandocビルドツール (Build MCP / ADR-0001)**: `services/mcp_hub/tools/pandoc_tool.py` による中間章Wordビルド、文字数・図表要素に基づくページ数バジェット（4〜8P）高速推計。
     - **Aider互換 Git Patch適用ツール (Git/Patch MCP / ADR-0010)**:
-      - `<<<<<<< SEARCH ... ======= ... >>>>>>> REPLACE` 形式のピンポイント差分適用。
-      - 一意マッチ検証、構文破壊検知時の `git revert HEAD` 自動ロールバック。
-  - [ ] **Traefik 経由での MCP Streamable HTTP (SSE) 疎通確認**:
-    - 各MCPエンドポイント（例: `http://localhost:8080/mcp/*`）のSSE通信確認。
+      - `services/mcp_hub/tools/patch_tool.py` による `<<<<<<< SEARCH ... ======= ... >>>>>>> REPLACE` 形式のピンポイント差分プレビューおよび適用。
+      - 一意マッチ検証（Unique Exact Match Rule）、自動コミット、構文破壊・誤パッチ検知時の `git revert HEAD --no-edit` 自動ロールバック。
+    - 単体テストスイート (`tests/test_bibtex_tool.py`, `tests/test_metrics_tool.py`, `tests/test_pandoc_tool.py`, `tests/test_patch_tool.py`, `tests/test_mcp_tools_integration.py` 13件全パス、総合計32件全パス)。
+  - [x] **Traefik 経由での MCP Streamable HTTP (SSE) 疎通確認 (完了)**:
+    - Dockerネットワーク `rcn-edge-net` 連携のもと、Traefik 経由での `http://localhost/mcp/health` および `http://localhost/mcp/sse` の正常応答とセッション初期化を確認。
 - **Exit Criteria (達成基準)**:
   - [x] `anchor.sample.json` がスキーマ検証をパスし、不正な変更（追加キー・制約違反・記号重複）を機械的に拒絶できること。
-  - [ ] Aider型差分パッチエンジンが意図しない不一致を検知して安全にロールバックできること。
-  - [ ] Traefik経由で全MCPエンドポイントが正常応答すること。
+  - [x] FastMCP サーバーコンテナ (`mcp-hub`) がビルド可能で、`/health` エンドポイントが正常動作すること。
+  - [x] Aider型差分パッチエンジンが意図しない不一致を検知して安全にロールバックできること。
+  - [x] Traefik経由で全MCPエンドポイントが正常応答すること。
 
 ---
 
