@@ -16,20 +16,20 @@
 ```mermaid
 flowchart LR
     P1["Phase 1<br/>決定論的検証基盤<br/>(完了)"] --> P2["Phase 2<br/>インフラ & コンテナ化<br/>(完了)"]
-    P2 --> P3["Phase 3<br/>データ契約 & FastMCP<br/>(次期)"]
-    P3 --> P4["Phase 4<br/>収束制御 & オーケストレーション<br/>(予定)"]
-    P4 --> P5["Phase 5<br/>4-Agent & 自律ループ検証<br/>(予定)"]
-    P5 -.-> P6["Phase 6〜<br/>本番論文執筆・投稿<br/>(詳細未決定)"]
+    P2 --> P3["Phase 3<br/>データ契約 & FastMCP<br/>(完了)"]
+    P3 --> P4["Phase 4<br/>収束制御 & オーケストレーション<br/>(完了)"]
+    P4 --> P5["Phase 5<br/>4-Agent & 自律ループ検証<br/>(完了)"]
+    P5 -.-> P6["Phase 6〜<br/>本番論文執筆・投稿<br/>(次期)"]
 ```
 
 | フェーズ | 主な目標 | 主成果物 | ステータス | 関連ADR |
 | :--- | :--- | :--- | :---: | :--- |
 | **Phase 1** | 決定論的検証基盤・ドキュメント体系の確立（現行実装） | `build.ps1`, `audit_paper.ps1`, `templates/ipsj_sig.docx`, ADR-0001〜0010 | **完了 (Done)** | [ADR-0001](adr/0001-adopt-pandoc-word-pipeline.md)〜[0010](adr/0010-aider-search-replace-patching-and-git-rollback.md) |
 | **Phase 2** | インフラ層・ビルド基盤のコンテナ化 | `docker/pandoc/Dockerfile`, `compose.yaml`, `proxy/`, `scripts/audit_paper.py` | **完了 (Done)** | [ADR-0003](adr/0003-pin-github-actions-ubuntu2404-runner.md), [ADR-0005](adr/0005-4-agent-architecture-and-mcp-infrastructure.md) |
-| **Phase 3** | データ契約とMCPツールの実装 | `schema/anchor.schema.json`, FastMCPサーバー (`mcp-hub`), 各種ツール群 | **次期 (Next)** | [ADR-0007](adr/0007-immutable-core-anchor-and-triangular-alignment.md), [ADR-0008](adr/0008-empirical-grounding-and-threats-to-validity.md), [ADR-0010](adr/0010-aider-search-replace-patching-and-git-rollback.md) |
-| **Phase 4** | 収束制御・オーケストレーション基盤 | 収束スコア $U(t)$ 計算器, 三角論理突合機, オーケストレーターCLI | **未着手 (Todo)** | [ADR-0007](adr/0007-immutable-core-anchor-and-triangular-alignment.md), [ADR-0009](adr/0009-severity-score-and-area-chair-calibration.md) |
-| **Phase 5** | エージェント定義とAntigravity連携 | 4エージェント定義, `mcp.json`, 自律反復ベンチマークハーネス | **未着手 (Todo)** | [ADR-0005](adr/0005-4-agent-architecture-and-mcp-infrastructure.md), [ADR-0006](adr/0006-academic-rewrite-rules-and-citation-verification.md) |
-| **Phase 6〜** | 論文執筆・評価実験・組版収束・研究会発表 | `src/*.md`, `dist/paper_draft.docx`, 発表スライド | **詳細未決定 (TBD)** | [ADR-0002](adr/0002-inside-out-writing-and-task-lock.md), [ADR-0004](adr/0004-ssot-context-and-terminology-governance.md) |
+| **Phase 3** | データ契約とMCPツールの実装 | `schema/anchor.schema.json`, FastMCPサーバー (`mcp-hub`), 各種ツール群 | **完了 (Done)** | [ADR-0007](adr/0007-immutable-core-anchor-and-triangular-alignment.md), [ADR-0008](adr/0008-empirical-grounding-and-threats-to-validity.md), [ADR-0010](adr/0010-aider-search-replace-patching-and-git-rollback.md) |
+| **Phase 4** | 収束制御・オーケストレーション基盤 | 収束スコア $U(t)$ 計算器, 三角論理突合機, Scope Calibration, オーケストレーターCLI | **完了 (Done)** | [ADR-0007](adr/0007-immutable-core-anchor-and-triangular-alignment.md), [ADR-0009](adr/0009-severity-score-and-area-chair-calibration.md) |
+| **Phase 5** | エージェント定義とAntigravity連携 | 4エージェント定義, 宣言的RBAC, Antigravityプラグイン (`rcn-academic-suite`), 自律改善ループ | **完了 (Done)** | [ADR-0005](adr/0005-4-agent-architecture-and-mcp-infrastructure.md), [ADR-0006](adr/0006-academic-rewrite-rules-and-citation-verification.md) |
+| **Phase 6〜** | 論文執筆・評価実験・組版収束・研究会発表 | `src/*.md`, `dist/paper_draft.docx`, 発表スライド | **次期 (Next)** | [ADR-0002](adr/0002-inside-out-writing-and-task-lock.md), [ADR-0004](adr/0004-ssot-context-and-terminology-governance.md) |
 
 ---
 
@@ -114,41 +114,57 @@ flowchart LR
 
 ---
 
-### Phase 4: 収束制御・オーケストレーション基盤
+### Phase 4: 収束制御・オーケストレーション基盤 (完了)
 - **目的**: 執筆エージェントと査読エージェントの無限修正ループ（振動現象）を防止し、決定論的に最良のドラフトへ収束させるオーケストレーション機構を実装する。
 - **実施内容**:
-  - [ ] **重大度欠陥スコア $U(t)$ 算出ロジックの実装 (ADR-0009)**:
+  - [x] **重大度欠陥スコア $U(t)$ 算出ロジックの実装 (ADR-0009 / `orchestrator/scorer.py`)**:
     - 査読指摘を重み付け分類（BLOCKER=10.0, MAJOR=3.0, MINOR=0.5）。
     - 正常採択判定（$N_{\text{BLOCKER}} = 0 \land N_{\text{MAJOR}} = 0 \land U(t) \le 1.5$）の自動計算。
-  - [ ] **三角論理突合プロトコルの実装 (ADR-0007)**:
+    - `difflib.SequenceMatcher(autojunk=False)` による正規化編集非類似度計算および停滞・振動・スコア悪化の異常検知。
+  - [x] **三角論理突合プロトコルの実装 (ADR-0007 / ADR-0008 / `orchestrator/triangular_aligner.py`)**:
     - 「第1章貢献 $C$ ↔ 第5章実測値 $E$ ↔ 第6章結言 $S$」の相互整合性自動検証。
-  - [ ] **オーケストレーターCLI（状態遷移ステートマシン）の作成**:
+    - `UNBACKED_CLAIM` (BLOCKER), `SCOPE_INFLATION` (BLOCKER), `CONCLUSION_DRIFT` (MAJOR) の検出と実験DB照合。
+  - [x] **Area Chair Scope Calibration エンジンの実装 (ADR-0009 / `orchestrator/scope_calibrator.py`)**:
+    - 主張が実験事実に先行する箇所に対する過大表現スパン重複回避型の Aider 互換 SEARCH/REPLACE パッチ自動生成・適用。
+  - [x] **オーケストレーターCLI & 状態遷移ステートマシンの作成 (`orchestrator/state_machine.py`, `orchestrator/cli.py`)**:
     - 最大反復回数 $T_{\max} = 3$ の強制打ち切り制御。
-    - レーベンシュタイン距離等を用いた編集停滞（$\Delta_{\text{edit}} < 1.5\%$）および先祖返り（振動）の検知。
-    - 停滞・上限到達時の Area Chair（AC）強制裁定（最小スコアドラフト選択）。
-    - 実験値不足時の第1章トーン引き下げパッチ発行（Scope Calibration）。
+    - 編集停滞（$\Delta_{\text{edit}} < 1.5\%$）、先祖返り（振動）、スコア悪化時の Area Chair 強制裁定（最良ドラフト $F_{\text{best}} = \arg\min U(j)$ 復元選択）。
+    - 実行テレメトリログ（`dist/iteration_history.json`）の出力。
+  - [x] **包括的 pytest 単体テストスイートの配備 (計30件新規追加、全62件パス)**:
+    - `tests/test_orchestrator_scorer.py`, `tests/test_triangular_aligner.py`, `tests/test_scope_calibrator.py`, `tests/test_orchestrator_state_machine.py`。
 - **Exit Criteria (達成基準)**:
-  - 意図的な不整合や禁則を含むモック原稿が、3反復以内に正常収束またはAC強制裁定で終了すること。
-  - 修正ループの全メトリクス（スコア推移、編集距離、コミット履歴）がログ出力されること。
+  - [x] 意図的な不整合や禁則を含むモック原稿が、3反復以内に正常収束またはAC強制裁定で終了すること。
+  - [x] 修正ループの全メトリクス（スコア推移、編集距離、コミット履歴）がログ出力されること。
 
 ---
 
-### Phase 5: エージェント定義とAntigravity連携
+### Phase 5: エージェント定義とAntigravity連携 (完了)
 - **目的**: 4つの専門エージェントを定義し、最小権限アクセス制御（RBAC）を適用した上で、Antigravity環境から対話的およびバッチ実行可能な自律協調執筆環境を完成させる。
 - **実施内容**:
-  - [ ] **4-Agent プロンプトおよび権限定義 (ADR-0005)**:
-    - **Research Agent (Survey Specialist)**: 先行研究探索・BibTeX整理。本文直接編集不可。
-    - **Writing Agent (Section Drafter)**: `anchor.json` 拘束下の章別ドラフト作成。Aider差分形式のみ出力。
-    - **Review Agent (Peer Reviewer & Style Guard)**: 採点・重大度別指摘出力。本文編集不可。
-    - **Area Chair (Lead Orchestrator)**: 反復制御、Scope Calibration、採択最終判定。
-  - [ ] **Antigravity カスタムスキルおよび MCP 設定 (`mcp.json`) の整備**:
-    - Traefik経由のMCPツールを Antigravity から直接呼び出せるように定義。
-    - 執筆・査読ルールを適用するカスタムスキル（`.gemini/antigravity/`）の整備。
-  - [ ] **サンプル原稿を用いた自律ループ検証 ($T_{\max} = 3$ 実験)**:
-    - サンプル章（第3章・第4章）に対する自律ドラフト生成・査読・パッチ適用・収束テスト。
+  - [x] **4-Agent プロンプトおよび権限定義 (ADR-0005 / 完了)**:
+    - **Survey & Citation Specialist** (`agents/prompts/survey_specialist.md`): 先行研究探索・4軸差分マトリクス抽出・BibTeX整理。本文直接編集不可。
+    - **Section Drafter** (`agents/prompts/section_drafter.md`): `anchor.json` 拘束下の章別ドラフト作成。Mode A（数理/実装分離）および Mode B（実測DB直結・考察4部構成）。Aider差分形式のみ出力。
+    - **Peer Reviewer & Style Guard** (`agents/prompts/peer_reviewer.md`): 三角論理突合（1章 ↔ 5章 ↔ 6章）、4大査読基準減点監査、DIAGPaper弱点重大度別指摘出力。本文編集不可。
+    - **Lead Architect / Area Chair** (`agents/prompts/area_chair.md`): 収束制御、異常検知（停滞・振動・悪化）、Scope Calibration、採択最終判定。
+  - [x] **最小権限アクセス制御（RBAC）エンジンの実装 (`agents/rbac_matrix.yaml`, `agents/rbac.py`)**:
+    - 宣言的権限マトリクス `rbac_matrix.yaml` によるツール・パスのロール別アクセス制御。
+    - `RBACEnforcer` による tools/call 事前検証。
+    - 本番原稿 `src/` への書き込みを恒久的に遮断する `ProtectedPathViolationError` ガードレールの配備。
+  - [x] **Antigravity プラグインおよび専門スキルの整備 (`plugins/rcn-academic-suite/`)**:
+    - プラグインマニフェスト (`plugin.json`) および Traefik MCP 接続設定 (`mcp_config.json`) の配備。
+    - 全エージェント共通執筆・協調ルール (`rules/AGENTS.md`) の策定。
+    - 4大専門スキル (`academic-paper-survey`, `academic-paper-draft`, `academic-paper-review`, `academic-paper-orchestrate`) の配備。
+    - Antigravity サブエージェント連携インターフェース (`agents/subagents.py`) の実装。
+  - [x] **オーケストレーター自律エージェント結合 (`orchestrator/agent_runner.py`, `orchestrator/cli.py`)**:
+    - `AgentReviser` による文体違反（禁止呼称・敬体・推量・副詞・サ変名詞）および Threats to Validity の自動パッチ適用。
+    - `orchestrator/cli.py` への `--agent-mode` オプション統合。
+  - [x] **包括的単体・結合テストスイートの配備 (計41件新規追加、全103件パス)**:
+    - `tests/test_agent_rbac.py` (33件全パス): RBAC権限分離、ロール表記正規化、引数検証、`src/` 保護ガードレールの検証。
+    - `tests/test_multi_agent_loop.py` (8件全パス): 意図的欠陥ドラフトに対する自律改善ループ、末尾空行耐性、重複行コンテキスト拡張、model_fn連携、スコア改善、テレメトリ出力の検証。
 - **Exit Criteria (達成基準)**:
-  - 4エージェントが各々のRBAC権限を逸脱せず、Traefik経由でMCPツールを呼び出せること。
-  - サンプル原稿の自律改善ループが走り、客観的学術表現および引用検証を満たした状態でビルドが成功すること。
+  - [x] 4エージェントが各々のRBAC権限を逸脱せず、本番原稿 `src/` への書き込みが物理遮断されること。
+  - [x] Antigravity プラグインマニフェストおよび4スキルが整備され、サブエージェントスペックが取得可能なこと。
+  - [x] サンプル原稿の自律改善ループが走り、客観的学術表現および引用検証を満たした状態でスコアが改善・収束すること。
 
 ---
 

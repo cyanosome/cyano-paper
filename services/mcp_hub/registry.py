@@ -13,6 +13,7 @@ from services.mcp_hub.tools.bibtex_tool import BibTeXTool
 from services.mcp_hub.tools.metrics_tool import MetricsTool
 from services.mcp_hub.tools.pandoc_tool import PandocTool
 from services.mcp_hub.tools.patch_tool import PatchTool
+from services.mcp_hub.tools.anchor_tool import AnchorTool
 
 logger = logging.getLogger("mcp_hub.registry")
 
@@ -54,6 +55,9 @@ class ToolRegistry:
         self.register_tool(MetricsTool(self.workspace_root))
         self.register_tool(PandocTool(self.workspace_root))
         self.register_tool(PatchTool(self.workspace_root))
+
+        # 3. ADR-0011 不変コアアンカー自律生成・検証ツールの登録
+        self.register_tool(AnchorTool(self.workspace_root))
 
     def register_tool(self, tool: BaseTool) -> None:
         """ツールインスタンスをレジストリに登録"""

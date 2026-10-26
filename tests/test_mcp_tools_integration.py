@@ -37,6 +37,10 @@ def test_mcp_all_tools_mounted(repo_root: Path):
         "patch_preview",
         "patch_apply_search_replace",
         "patch_rollback_last",
+        "anchor_validate_draft",
+        "anchor_generate_scaffold",
+        "anchor_extract_from_proposal",
+        "anchor_commit_immutable",
     ]
 
     for tool_name in expected_tools:
