@@ -193,21 +193,37 @@ reserch_course_navi/
 │           ├── pandoc_tool.py     # [Phase 3] コンテナ内 Word ビルド・P数監査 (ADR-0001)
 │           └── patch_tool.py      # [Phase 3] Aider互換 SEARCH/REPLACE 差分パッチ (ADR-0010)
 │
-├── orchestrator/                  # [Phase 4] 収束制御・ステートマシンエンジン
-│   ├── __init__.py
-│   ├── cli.py                     # オーケストレーター実行エントリーポイント
-│   ├── state_machine.py           # 反復ループ制御 (最大3反復 T_max=3)
+├── orchestrator/                  # [Phase 4/5] 収束制御・ステートマシン・エージェント連携
+│   ├── __init__.py                # パッケージ公開シンボル定義
+│   ├── cli.py                     # オーケストレーター実行エントリーポイント (--agent-mode 対応)
+│   ├── state_machine.py           # 反復ループ制御 (最大3反復 T_max=3, 最良ドラフト復元, テレメトリ)
 │   ├── scorer.py                  # 重大度欠陥スコア U(t) 算出機 (ADR-0009)
-│   ├── triangular_aligner.py      # 三角論理突合機 (1章 ↔ 5章 ↔ 6章 / ADR-0007)
-│   └── scope_calibrator.py        # 貢献トーン引下げパッチ生成 (Area Chair裁定)
+│   ├── triangular_aligner.py      # 三角論理突合機 (1章 ↔ 5章 ↔ 6章 / ADR-0007, ADR-0008)
+│   ├── scope_calibrator.py        # 貢献トーン引下げパッチ生成 (Area Chair 裁定)
+│   └── agent_runner.py            # [Phase 5] 自律エージェントリビジョン実行機 (AgentReviser)
 │
 ├── agents/                        # [Phase 5] 4-Agent 定義と権限ポリシー
-│   ├── prompts/                   # 各ロールのシステムプロンプト (RBAC準拠)
-│   │   ├── survey_specialist.md   # Research Agent: 外部探索・文献整理 (本文書込禁止)
-│   │   ├── section_drafter.md     # Writing Agent: anchor拘束章執筆 (差分出力のみ)
-│   │   ├── peer_reviewer.md       # Review Agent: 重大度別指摘採点 (本文書込禁止)
-│   │   └── area_chair.md          # AC Agent: 収束強制裁定・Scope Calibration
-│   └── rbac_matrix.yaml           # エージェントごとのツール呼び出し権限定義
+│   ├── __init__.py                # RBAC およびサブエージェント公開シンボル
+│   ├── rbac.py                    # 最小権限アクセス制御エンジン (RBACEnforcer / src 保護)
+│   ├── rbac_matrix.yaml           # エージェントごとのツール・パス権限マトリクス (SSOT)
+│   ├── subagents.py               # Antigravity サブエージェント仕様定義
+│   └── prompts/                   # 各ロールのシステムプロンプト (RBAC準拠)
+│       ├── survey_specialist.md   # Research Agent: 外部探索・文献整理 (本文書込禁止)
+│       ├── section_drafter.md     # Writing Agent: anchor拘束章執筆 (差分出力のみ)
+│       ├── peer_reviewer.md       # Review Agent: 重大度別指摘採点 (本文書込禁止)
+│       └── area_chair.md          # AC Agent: 収束強制裁定・Scope Calibration
+│
+├── plugins/                       # [Phase 5] Antigravity 拡張プラグインスイート
+│   └── rcn-academic-suite/        # 学術論文執筆・査読カスタムパッケージ
+│       ├── plugin.json            # プラグインマニフェスト (v1.0.0)
+│       ├── mcp_config.json        # Traefik MCP ゲートウェイ接続設定 (http://localhost/mcp/sse)
+│       ├── rules/
+│       │   └── AGENTS.md          # 全エージェント共通執筆・協調ルール (日本語学術文体/SSOT)
+│       └── skills/                # 4大専門スキルワークフロー
+│           ├── academic-paper-survey/SKILL.md
+│           ├── academic-paper-draft/SKILL.md
+│           ├── academic-paper-review/SKILL.md
+│           └── academic-paper-orchestrate/SKILL.md
 │
 ├── context/                       # プロジェクト単一真実源 (SSOT)
 │   ├── schema/                    # [Phase 3] SSOTデータ契約
@@ -253,10 +269,17 @@ reserch_course_navi/
 │       ├── build_sample.sh
 │       └── audit_paper.ps1        # 旧PowerShell版監査スクリプト
 │
-├── tests/                         # [Phase 2/3] pytest 自動テストスイート
+├── tests/                         # [Phase 2/3/4/5] pytest 自動テストスイート (全91+件)
 │   ├── test_audit_paper.py        # 論文監査・文体・引用ゲートテスト
 │   ├── test_anchor_schema.py      # [Phase 3] アンカーJSON Schema・整合性テスト
-│   └── test_mcp_hub_server.py     # [Phase 3] FastMCP サーバー基盤・レジストリ・ヘルスチェックテスト
+│   ├── test_mcp_hub_server.py     # [Phase 3] FastMCP サーバー基盤・レジストリ・ヘルスチェックテスト
+│   ├── test_patch_tool.py         # [Phase 3] Aider互換差分パッチ・ロールバックテスト
+│   ├── test_orchestrator_scorer.py       # [Phase 4] U(t)重大度スコア・編集距離・進行度テスト
+│   ├── test_triangular_aligner.py        # [Phase 4] 三角論理突合・実証欠落・過大主張・論点乖離テスト
+│   ├── test_scope_calibrator.py          # [Phase 4] Scope Calibrationパッチ抽出・適用テスト
+│   ├── test_orchestrator_state_machine.py # [Phase 4] 収束ステートマシン・AC介入・最良ドラフトテスト
+│   ├── test_agent_rbac.py         # [Phase 5] RBAC権限分離・src保護・サブエージェントスペックテスト
+│   └── test_multi_agent_loop.py   # [Phase 5] マルチエージェント自律改善ループ・収束テスト
 │
 ├── docs/                          # ドキュメント体系ポータル
 │   ├── README.md                  # ドキュメント全体目次
@@ -278,9 +301,9 @@ reserch_course_navi/
 | :--- | :--- | :--- |
 | **Layer 1: 状態管理・オーケストレーション** | `orchestrator/`, `context/` | 反復収束ループ制御 ($T_{\max}=3$)、重大度スコア $U(t)$ 判定、SSOTアンカー保持 |
 | **Layer 2: 専門認知エージェント** | `agents/` | 4-Agent (Research, Writing, Review, Area Chair) のプロンプトおよびRBAC制約定義 |
-| **IDE Layer & 共通執筆スキル** | `.antigravity/skills/` | Antigravity IDE共通執筆スキル（学術文体Rule R1〜R3、Pandoc相互参照構文、タスク排他制御） |
+| **IDE Layer & 共通執筆スキル** | `plugins/rcn-academic-suite/` | Antigravity IDE共通執筆スキル（学術文体Rule R1〜R3、Pandoc相互参照構文、タスク排他制御） |
 | **Layer 3: ゲートウェイ & プロキシ** | `proxy/`, `compose.yaml` | Traefik v3 による L7 リバースプロキシ、単一ポート集約、SSE ストリーミング中継 |
-| **Layer 4: 決定論的MCPツール群** | `docker/`, `services/mcp_hub/` | FastMCP サーバー (BibTeX突合、SQLite実測値参照、Pandocビルド、Git差分パッチ) |
+| **Layer 4: 決定論的MCPツール群** | `docker/`, `services/mcp_hub/` | FastMCP サーバー (BibTeX突合、SQLite実測値参照、Pandocビルド、Git差分パッチ、不変コアアンカー自律生成) |
 | **DataStore & Deliverables** | `src/`, `bib/`, `assets/`, `dist/` | 論文Markdown原稿、書誌情報、図表、組版設定、最終提出用Word/PDF成果物 |
 | **Governance & Tooling** | `docs/`, `scripts/`, `.github/` | ADR・ロードマップ等の設計書、Python監査スクリプト、CI/CDワークフロー |
 
@@ -485,20 +508,20 @@ flowchart TD
 ```mermaid
 flowchart LR
     P1["Phase 1<br/>決定論的検証基盤<br/>(完了)"] --> P2["Phase 2<br/>インフラ & コンテナ化<br/>(完了)"]
-    P2 --> P3["Phase 3<br/>データ契約 & FastMCP<br/>(次期)"]
-    P3 --> P4["Phase 4<br/>収束制御 & オーケストレーション<br/>(予定)"]
-    P4 --> P5["Phase 5<br/>4-Agent & 自律ループ検証<br/>(予定)"]
-    P5 -.-> P6["Phase 6〜<br/>本番論文執筆・投稿<br/>(詳細未決定)"]
+    P2 --> P3["Phase 3<br/>データ契約 & FastMCP<br/>(完了)"]
+    P3 --> P4["Phase 4<br/>収束制御 & オーケストレーション<br/>(完了)"]
+    P4 --> P5["Phase 5<br/>4-Agent & 自律ループ検証<br/>(完了)"]
+    P5 -.-> P6["Phase 6〜<br/>本番論文執筆・投稿<br/>(次期)"]
 ```
 
 | フェーズ | 主な構築対象と技術スタック | 達成すべき Exit Criteria | 関連ADR |
 | :--- | :--- | :--- | :--- |
 | **Phase 1**<br>(完了済) | ・章別Markdown分割管理<br>・Pandoc + pandoc-crossref + Word自動組版<br>・GitHub Actions CI (Ubuntu 24.04)<br>・監査スクリプト (`audit_paper.ps1`, `scripts/validate_mermaid.py`)<br>・アーキテクチャ設計・ADR-0001〜0010策定 | ・CLIおよびCI経由で学会準拠Word原稿が正常出力されること。<br>・文字数バジェットと未定義図表参照が機械検知できること。<br>・4層アーキテクチャおよびADRが受理・起票されていること。 | [ADR-0001](adr/0001-adopt-pandoc-word-pipeline.md)〜[0010](adr/0010-aider-search-replace-patching-and-git-rollback.md) |
 | **Phase 2**<br>(完了済) | ・Pandoc / Crossref / 日本語フォント Dockerfile<br>・Traefik による L7 リバースプロキシ Compose (rcn-edge-net)<br>・docker-socket-proxy によるデーモン保護<br>・クロスプラットフォームPython総合監査スクリプト (`scripts/audit_paper.py`) | ・Docker環境から学会準拠Word原稿が再現ビルドできること。<br>・未登録引用キーおよび禁則表現の静的ブロックが動作すること。<br>・rcn-edge-net 分離および socket-proxy 閉鎖環境が確立していること。 | [ADR-0003](adr/0003-pin-github-actions-ubuntu2404-runner.md)<br>[ADR-0005](adr/0005-4-agent-architecture-and-mcp-infrastructure.md) |
-| **Phase 3**<br>(次期予定) | ・不変コアアンカー (`anchor.json`) スキーマ化 (SSOT)<br>・FastMCPサーバー (Dockerコンテナ)<br>・BibTeX検索, SQLite実測値参照, Pandocビルドツール<br>・Aider型 SEARCH/REPLACE 差分パッチエンジン & Gitロールバック | ・`anchor.json` のスキーマ検証によるハルシネーション遮断。<br>・第5章数値とSQLite実測値の100%一致。<br>・差分パッチ適用失敗時の安全な自動ロールバック。 | [ADR-0007](adr/0007-immutable-core-anchor-and-triangular-alignment.md)<br>[ADR-0008](adr/0008-empirical-grounding-and-threats-to-validity.md)<br>[ADR-0010](adr/0010-aider-search-replace-patching-and-git-rollback.md) |
-| **Phase 4**<br>(予定) | ・重大度スコア $U(t)$ 算出ロジック (BLOCKER/MAJOR/MINOR)<br>・三角論理突合プロトコル（第1章貢献 ↔ 第5章実測値 ↔ 第6章結言）<br>・最大3反復 ($T_{\max}=3$) オーケストレーターCLI (ステートマシン)<br>・Scope Calibration (貢献トーン引き下げ裁定) | ・意図的な矛盾や架空引用を含むテスト原稿が3反復以内に自動収束・修正されること。<br>・先祖返り・編集停滞時のAC強制裁定が動作すること。 | [ADR-0009](adr/0009-severity-score-and-area-chair-calibration.md) |
-| **Phase 5**<br>(予定) | ・4-Agent (Research, Writing, Review, Area Chair) プロンプト & RBAC定義<br>・Antigravity カスタムスキル / MCP 接続定義 (`mcp.json`)<br>・サンプル原稿による自律ループ検証 | ・4エージェントが権限を逸脱せずTraefik経由でツール連携すること。<br>・サンプル章の自律執筆・査読改善が正常完了すること。 | [ADR-0005](adr/0005-4-agent-architecture-and-mcp-infrastructure.md)<br>[ADR-0006](adr/0006-academic-rewrite-rules-and-citation-verification.md) |
-| **Phase 6〜**<br>(詳細未決定) | ・本番論文執筆（IPSJ DBS/IFAT合同研究会 6ページ厳格遵守）<br>・実データ実験・Inside-Out執筆・査読収束・投稿・発表準備 | ・Phase 5完了後に詳細マイルストーンを策定。 | [ADR-0002](adr/0002-inside-out-writing-and-task-lock.md)<br>[ADR-0004](adr/0004-ssot-context-and-terminology-governance.md) |
+| **Phase 3**<br>(完了済) | ・不変コアアンカー (`anchor.json`) スキーマ化 (SSOT)<br>・FastMCPサーバー (Dockerコンテナ)<br>・BibTeX検索, SQLite実測値参照, Pandocビルドツール<br>・Aider型 SEARCH/REPLACE 差分パッチエンジン & Gitロールバック | ・`anchor.json` のスキーマ検証によるハルシネーション遮断。<br>・第5章数値とSQLite実測値の100%一致。<br>・差分パッチ適用失敗時の安全な自動ロールバック。 | [ADR-0007](adr/0007-immutable-core-anchor-and-triangular-alignment.md)<br>[ADR-0008](adr/0008-empirical-grounding-and-threats-to-validity.md)<br>[ADR-0010](adr/0010-aider-search-replace-patching-and-git-rollback.md) |
+| **Phase 4**<br>(完了済) | ・重大度スコア $U(t)$ 算出ロジック (BLOCKER/MAJOR/MINOR)<br>・三角論理突合プロトコル（第1章貢献 ↔ 第5章実測値 ↔ 第6章結言）<br>・最大3反復 ($T_{\max}=3$) オーケストレーターCLI (ステートマシン)<br>・Scope Calibration (貢献トーン引き下げ裁定) | ・意図的な矛盾や架空引用を含むテスト原稿が3反復以内に正常収束またはAC強制裁定で終了すること。<br>・先祖返り・編集停滞時のAC強制裁定が動作すること。 | [ADR-0009](adr/0009-severity-score-and-area-chair-calibration.md) |
+| **Phase 5**<br>(完了済) | ・4-Agent (survey_specialist, section_drafter, peer_reviewer, area_chair) 専門プロンプト & 宣言的RBAC (`agents/rbac_matrix.yaml`)<br>・`RBACEnforcer` による最小権限アクセス制御および本番原稿 `src/` の完全保護<br>・Antigravity プラグイン (`plugins/rcn-academic-suite/`) & 専門スキル4種<br>・`AgentReviser` ブリッジおよび CLI (`--agent-mode`) 統合 | ・4エージェントのRBAC権限制御および `src/` 書き込み遮断がテストで検証されていること。<br>・Antigravityプラグインマニフェストおよび4スキルの配備が完了していること。<br>・サンプル原稿に対する自律リビジョンと収束ループ ($T \le 3$) が正常動作すること。 | [ADR-0005](adr/0005-4-agent-architecture-and-mcp-infrastructure.md)<br>[ADR-0006](adr/0006-academic-rewrite-rules-and-citation-verification.md) |
+| **Phase 6〜**<br>(次期予定) | ・本番論文執筆（IPSJ DBS/IFAT合同研究会 6ページ厳格遵守）<br>・実データ実験・Inside-Out執筆・査読収束・投稿・発表準備 | ・Phase 5完了後に詳細マイルストーンを策定。 | [ADR-0002](adr/0002-inside-out-writing-and-task-lock.md)<br>[ADR-0004](adr/0004-ssot-context-and-terminology-governance.md) |
 
 ---
 

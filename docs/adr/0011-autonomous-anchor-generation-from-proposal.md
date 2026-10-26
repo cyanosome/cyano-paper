@@ -1,7 +1,8 @@
 # [ADR-0011] 企画書・初期ドラフトからの対話的アンカー自律生成プロトコルとAgentツール化の採用方針
 
-- **ステータス**: 提案中 (Proposed)
+- **ステータス**: 承認済 (Accepted)
 - **起票日**: 2026-10-24
+- **改訂日**: 2026-10-25 (実装完了に伴う承認)
 - **決定者 / 起票者**: cyanosome
 - **関連リンク**: [architecture.md](../architecture.md), [0005-4-agent-architecture-and-mcp-infrastructure.md](0005-4-agent-architecture-and-mcp-infrastructure.md), [0007-immutable-core-anchor-and-triangular-alignment.md](0007-immutable-core-anchor-and-triangular-alignment.md), [task_board.md](../../context/task_board.md)
 
@@ -96,8 +97,10 @@ sequenceDiagram
   - 研究者は複雑なJSONを直接書く必要がなく、エージェントとの対話を通じて自然言語から高品質な不変コアアンカーを構築できるようになる。
   - 生成されたアンカーは必ずスキーマ検証を通過するため、フォーマット崩れやフィールド欠落が後続フェーズに波及しない。
   - 本番テーマ（Phase 6）導入時や、将来の別学会向け論文執筆時にも、この対話型プロトコルを即座に再利用できる。
-- **当面の進め方 (Immediate Plan for Phase 3)**:
-  - Phase 3では「アンカー生成エージェント」の実装は行わず、**「アンカー形式のスキーマ定義」「形式確認用のサンプル正本データ（anchor.sample.json）」「バリデータ」「監査統合」** に集中する。
+- **実装完了状況 (Implementation Status)**:
+  - FastMCP ツール `AnchorTool` (`services/mcp_hub/tools/anchor_tool.py`) により、`anchor_validate_draft`, `anchor_generate_scaffold`, `anchor_extract_from_proposal`, `anchor_commit_immutable` をマウント。
+  - スタンドアロン CLI `scripts/init_anchor.py` により、ターミナルからの対話型作成・企画書抽出・検証・プレビューを完備。
+  - Antigravity カスタムスキル `plugins/rcn-academic-suite/skills/academic-paper-init-anchor/SKILL.md` を配備。
 
 ---
 

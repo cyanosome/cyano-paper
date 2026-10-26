@@ -10,6 +10,37 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- **Human Researcher's User Guide (docs/user_guide.md)**:
+  - `docs/user_guide.md`: 論文の企画・アイディエーションからコア章執筆、実験結果考察、外殻章執筆、自律収束ループ、Word組版ビルド、最終Gitコミットに至る全工程を時系列で網羅解説した人間のための利用ガイドドキュメント。Mermaidワークフロー図、CLI実行コマンド例、Antigravityスキル連携プロンプト、およびFAQを完備。
+  - `docs/README.md`: ドキュメントポータル一覧に `user_guide.md` を追加。
+
+- **Autonomous Anchor Generation Tools & ADR-0011 Acceptance**:
+  - `services/mcp_hub/tools/anchor_tool.py`: 不変コアアンカー自律生成・検証・確定 FastMCP ツール `AnchorTool`。`anchor_validate_draft`, `anchor_generate_scaffold`, `anchor_extract_from_proposal`, `anchor_commit_immutable` をマウント。企画書からのメタデータ・5要素構造化要旨・貢献C1〜C3・記号表の自動抽出、連番・最小長・余剰プロパティの自動修復 (Auto-healing)、および `src/` 書き込みを絶対拒絶する事前検証付きアトミック確定保存を実装。
+  - `services/mcp_hub/registry.py`: `ToolRegistry` に `AnchorTool` を登録し、計6ツールクラス（18個の公開MCPツール関数）へ拡張。
+  - `scripts/init_anchor.py`: ターミナルから直接実行可能なスタンドアロン CLI ツール。企画書抽出（`--from-proposal`）、足場生成（`--scaffold`）、対話型Q&Aウィザード（`--interactive`）、即時検証（`--validate`）、安全プレビュー（`--dry-run`）を完備。
+  - `plugins/rcn-academic-suite/skills/academic-paper-init-anchor/`: Antigravity 専用カスタムスキル。研究者とのチャット対話を通じて企画書を洗練し、`AnchorTool` と連携して不変コアアンカーを共創・確定するワークフローを定義。
+  - `agents/rbac_matrix.yaml` & `agents/rbac.py`: `AnchorTool` ツール群の権限管理を統合。`area_chair` へのアンカー生成・確定権限付与、他ロールの読取専用制約、およびコミット操作における `src/` 絶対防護を強化。
+  - `docs/adr/0011-autonomous-anchor-generation-from-proposal.md`: ステータスを `提案中 (Proposed)` から `承認済 (Accepted)` へ正式に更新。
+
+- **4-Agent Role Definition, Declarative RBAC & Antigravity Integration (Phase 5)**:
+  - `agents/rbac_matrix.yaml`: 4大専門ロール（`survey_specialist`, `section_drafter`, `peer_reviewer`, `area_chair`）のツール許可・拒絶リスト、書込可能パス、禁止パスを宣言的に定義する単一真実源（SSOT）設定ファイル（ADR-0005）。
+  - `agents/rbac.py`: 最小権限アクセス制御エンジン `RBACEnforcer`。ツールエイリアス解決、ロール表記揺れ正規化（kebab/Title/snake）、パッチ引数検証、tools/call 要求の事前権限照合、および本番原稿ディレクトリ `src/` へのあらゆる書き込み試行を即時遮断する `ProtectedPathViolationError` ガードレール（トラバーサル・大文字小文字耐性）の配備。
+  - `agents/prompts/`: 4大専門エージェントの公式システムプロンプト群（`survey_specialist.md`, `section_drafter.md`, `peer_reviewer.md`, `area_chair.md`）。LIBRARIAN型グラウンディングプロトコル、数理/実装分離（Mode A）、実測DB直結・考察4部構成（Mode B）、三角論理突合監査、DIAGPaper弱点重大度分類、Area Chair 裁定プロトコルを定義。
+  - `plugins/rcn-academic-suite/`: Antigravity プラグインパッケージ。プラグインマニフェスト (`plugin.json`)、Traefik MCP 接続設定 (`mcp_config.json`)、全エージェント共通執筆・協調ルール (`rules/AGENTS.md`)、および4つの専門スキル（`academic-paper-survey`, `academic-paper-draft`, `academic-paper-review`, `academic-paper-orchestrate`）を配備。
+  - `agents/subagents.py`: Antigravity サブエージェント連携インターフェース。4つのサブエージェントスペックの自動ロードと定義データ構造生成ヘルパーを実装。
+  - `orchestrator/agent_runner.py`: 自律エージェントリビジョン実行モジュール `AgentReviser`。監査指摘事項に基づく文体違反（禁止呼称・敬体・推量・感情副詞・冗長サ変名詞）および Threats to Validity（ADR-0008）の Aider 互換 SEARCH/REPLACE 自動パッチ生成・適用。末尾空行耐性、重複行のコンテキスト動的拡張、行ズレ追跡、および `model_fn` 連携に対応。
+  - `orchestrator/cli.py`: `--agent-mode` オプションを追加し、`AgentReviser` による自律改善ループの CLI 実行に対応（`auto_commit=False` によるメインリポジトリコミット抑止）。
+  - `tests/test_agent_rbac.py` & `tests/test_multi_agent_loop.py`: RBAC権限分離、ロール正規化、パッチ引数検証、`src/` 恒久保護、およびモック原稿に対する $T_{\max} \le 3$ 自律収束ループ・model_fn の新規 pytest テスト計41件を追加配備（既存62件と合わせ全103件オールパス）。
+
+- **Convergence Control & Orchestration Infrastructure (Phase 4)**:
+  - `orchestrator/scorer.py`: `DefectScorer` による重大度欠陥スコア $U(t) = 10.0 \times N_{\text{BLOCKER}} + 3.0 \times N_{\text{MAJOR}} + 0.5 \times N_{\text{MINOR}}$（ADR-0009）および採択判定（$N_{\text{BLOCKER}}=0 \land N_{\text{MAJOR}}=0 \land U(t) \le 1.5$）の実装。大文字小文字・空白正規化、None入力安全化。`difflib.SequenceMatcher(autojunk=False)` による正規化編集非類似度計算、停滞（$\Delta_{\text{edit}} < 1.5\% \land U(t) > 1.5$）、先祖返り・振動（$\Delta(t, t-2) < \Delta(t, t-1) \times 0.3$）、スコア悪化（$U(t) \ge U(t-1)$）の決定論的異常検知。
+  - `orchestrator/triangular_aligner.py`: ADR-0007 / ADR-0008 に準拠した三角論理突合機 `TriangularAligner`。第1章貢献宣言 $C$、第5章実証・SQLite実験DB $E$、第6章結言 $S$ の三者間突合による `UNBACKED_CLAIM` (BLOCKER)、`SCOPE_INFLATION` (BLOCKER)、`CONCLUSION_DRIFT` (MAJOR) の自動検知。タイトル分割正規表現の漢字切断バグ修正、SQLite実験DBの実測値メトリック存在照合（ADR-0008）、過大主張章別ターゲティング、および複数章欠陥の同時報告を強化。
+  - `orchestrator/scope_calibrator.py`: Area Chair 裁定による主張トーン引下げエンジン `ScopeCalibrator`（ADR-0009）。インメモリ逐次シミュレートによるディスク適用時のSEARCHブロック100%完全一致保証、同一行内複数過大主張・重複フレーズの完全置換、UTF-8エンコーディング例外耐性を実装。
+  - `orchestrator/state_machine.py`: 最大3反復（$T_{\max}=3$）の自律収束ステートマシン `ConvergenceOrchestrator`。最良候補ドラフト追跡（$F_{\text{best}} = \arg\min_j U(j)$）、上限到達・停滞・振動・悪化時の Area Chair 介入発火、`anchor.json` を含めた完全スナップショット復元（イテレーション中の余剰不正ファイルのクリーンアップ機構付き）、パッチ適用、およびテレメトリ（`dist/iteration_history.json`）の記録。
+  - `orchestrator/cli.py`: オーケストレーターCLIエントリーポイント（`--target-dir`, `--anchor`, `--max-iter`, `--output-log`, `--db-path` オプション対応、存在しない対象ディレクトリの即時検証）。
+  - `services/mcp_hub/tools/patch_tool.py`: `PatchTool` クラスに直接呼び出し可能なインスタンスメソッド（`apply_patch`, `preview_patch`, `rollback_last_patch`）および `auto_commit` 引数を配備し、メインリポジトリ保護ガード（ユーザー管理コミットの不可侵化）と Windows 環境における UTF-8 サブプロセスエンコーディングの堅牢化を実施。
+  - `tests/test_orchestrator_scorer.py`, `tests/test_triangular_aligner.py`, `tests/test_scope_calibrator.py`, `tests/test_orchestrator_state_machine.py`: 4大テストスイート計30件の新規 pytest テストを追加配備（既存32件と合わせ全62件オールパス）。
+
 - **4 Deterministic FastMCP Tools Implementation & SSE Gateway Verification (Phase 3.3 & Phase 3.4)**:
   - `services/mcp_hub/tools/bibtex_tool.py`: `BibTeXTool` による文献検索・書誌詳細取得・本文内引用突合バリデーション（ADR-0006）。`sample_src/bib/references.bib` に基づく決定論的検証を提供。
   - `services/mcp_hub/tools/metrics_tool.py`: `MetricsTool` による読取専用クエリ (`PRAGMA query_only = ON`、正規表現による破壊的SQLの二重遮断)、実験サマリ取得、主張数値の裏付け自動検証（ADR-0008）。`scripts/init_experiments_db.py` により初期化された SQLite 実験データベース (`data/experiments.db`) と接続。
