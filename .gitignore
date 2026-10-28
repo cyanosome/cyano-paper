@@ -20,3 +20,6 @@ __pycache__/
 *.py[cod]
 .venv/
 .pytest_cache/
+
+# 外部リポジトリ参照 (Milestone 6.2.1: ジャンクションマウント)
+external/

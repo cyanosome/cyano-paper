@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import fnmatch
 import logging
+import os
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Set, Union
 
@@ -128,17 +129,30 @@ class RBACEnforcer:
         return self.roles[c_role]
 
     def _normalize_rel_path(self, path: Union[str, Path]) -> str:
-        """パスを workspace_root 基準の POSIX 相対パス (スラッシュ区切り) に正規化"""
+        """パスを workspace_root 基準の POSIX 相対パス (スラッシュ区切り) に正規化。
+        Windows ジャンクション (external/ 等) が物理リンク先に解決されてワークスペース外と誤判定されるのを防ぐため、
+        まず論理的正規化 (normpath) を行い、トラバーサル脱出を安全に検知する。
+        """
         p = Path(path)
         try:
             if p.is_absolute():
-                resolved = p.resolve()
+                norm = os.path.normpath(str(p))
             else:
-                resolved = (self.workspace_root / p).resolve()
+                norm = os.path.normpath(os.path.join(str(self.workspace_root), str(p)))
 
-            rel = resolved.relative_to(self.workspace_root)
-            return rel.as_posix()
-        except ValueError:
+            ws_str = os.path.normpath(str(self.workspace_root))
+
+            norm_lower = norm.lower()
+            ws_lower = ws_str.lower()
+
+            if norm_lower == ws_lower:
+                return "."
+            if norm_lower.startswith(ws_lower + os.sep.lower()) or norm_lower.startswith(ws_lower + "/"):
+                rel = os.path.relpath(norm, ws_str)
+                return Path(rel).as_posix()
+
+            return "__OUTSIDE_WORKSPACE__"
+        except Exception:
             return "__OUTSIDE_WORKSPACE__"
 
     def _matches_pattern(self, rel_path: str, pattern: str) -> bool:
@@ -195,12 +209,16 @@ class RBACEnforcer:
             return True
 
         # 書込アクセス (is_write=True)
-        # 1. 本番原稿 'src/' 保護ガードレール (いかなるロールも例外なく拒絶)
+        # 1. 本番原稿 'src/' および外部実装資産 'external/' 保護ガードレール (全ロール例外なく拒絶)
         parts = [part.lower() for part in Path(rel_path).parts]
         rel_posix = rel_path.lower()
         if (parts and parts[0] == "src") or rel_posix == "src" or rel_posix.startswith("src/"):
             raise ProtectedPathViolationError(
                 f"本番原稿ディレクトリ 'src/' への書き込みは全ロールで永久に禁止されています: {path}"
+            )
+        if (parts and parts[0] == "external") or rel_posix == "external" or rel_posix.startswith("external/"):
+            raise ProtectedPathViolationError(
+                f"保護ディレクトリ 'external/' への書き込みは全ロールで永久に禁止されています: {path}"
             )
 
         # 2. forbidden_paths によるブラックリスト照合
@@ -256,7 +274,7 @@ class RBACEnforcer:
             if not target_file or not str(target_file).strip():
                 raise RBACPermissionError(f"ツール '{tool_name}' には対象ファイルパス引数の指定が必須です。")
 
-        # 1. 書込系ツールにおける 'src/' 保護ガードレール最優先検査
+        # 1. 書込系ツールにおける保護ディレクトリ ('src/', 'external/') ガードレール最優先検査
         if is_write_tool and target_file:
             rel_path = self._normalize_rel_path(target_file)
             parts = [part.lower() for part in Path(rel_path).parts]
@@ -264,6 +282,10 @@ class RBACEnforcer:
             if (parts and parts[0] == "src") or rel_posix == "src" or rel_posix.startswith("src/"):
                 raise ProtectedPathViolationError(
                     f"本番原稿ディレクトリ 'src/' への書き込みは全ロールで永久に禁止されています: {target_file}"
+                )
+            if (parts and parts[0] == "external") or rel_posix == "external" or rel_posix.startswith("external/"):
+                raise ProtectedPathViolationError(
+                    f"保護ディレクトリ 'external/' への書き込みは全ロールで永久に禁止されています: {target_file}"
                 )
 
         # 2. ツール実行権限の照合

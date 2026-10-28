@@ -159,11 +159,11 @@ class TestAreaChairPermissions:
 
 
 class TestProtectedPathSrcViolation:
-    """本番原稿ディレクトリ 'src/' に対する恒久ガードレール (ProtectedPathViolationError) のテスト"""
+    """本番原稿ディレクトリ 'src/' および外部実装資産 'external/' に対する恒久ガードレール (ProtectedPathViolationError) のテスト"""
 
     @pytest.mark.parametrize("role", ["survey_specialist", "section_drafter", "peer_reviewer", "area_chair"])
     def test_src_write_raises_protected_violation(self, enforcer: RBACEnforcer, role: str):
-        # 相対パスでの書き込み試行
+        # 相対パスでの書き込み試行 (src)
         with pytest.raises(ProtectedPathViolationError, match="本番原稿ディレクトリ 'src/' への書き込みは全ロールで永久に禁止されています"):
             enforcer.check_path_permission(role, "src/01_introduction.md", is_write=True)
 
@@ -179,9 +179,23 @@ class TestProtectedPathSrcViolation:
                 {"file_path": "src/05_evaluation.md", "search_block": "a", "replace_block": "b"},
             )
 
-    def test_src_read_permitted(self, enforcer: RBACEnforcer):
-        # 読取アクセス (is_write=False) は例外を発生させない
+    @pytest.mark.parametrize("role", ["survey_specialist", "section_drafter", "peer_reviewer", "area_chair"])
+    def test_external_write_raises_protected_violation(self, enforcer: RBACEnforcer, role: str):
+        # external/ 配下のファイルへの書き込み試行 (Milestone 6.2.1 ガードレール)
+        with pytest.raises(ProtectedPathViolationError, match="保護ディレクトリ 'external/' への書き込みは全ロールで永久に禁止されています"):
+            enforcer.check_path_permission(role, "external/course-navigator/backend/src/api/main.py", is_write=True)
+
+        with pytest.raises(ProtectedPathViolationError):
+            enforcer.validate_call(
+                role,
+                "apply_patch",
+                {"file_path": "external/course-navigator/compose.yaml", "search_block": "a", "replace_block": "b"},
+            )
+
+    def test_src_and_external_read_permitted(self, enforcer: RBACEnforcer):
+        # 読取アクセス (is_write=False) は例外を発生させず正常に許可される
         assert enforcer.check_path_permission("section_drafter", "src/01_introduction.md", is_write=False) is True
+        assert enforcer.check_path_permission("section_drafter", "external/course-navigator/compose.yaml", is_write=False) is True
 
     def test_traversal_to_src_raises_protected_violation(self, enforcer: RBACEnforcer):
         # sample_src からの相対トラバーサルによる src への書き込み試行

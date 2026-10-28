@@ -19,7 +19,8 @@ flowchart LR
     P2 --> P3["Phase 3<br/>データ契約 & FastMCP<br/>(完了)"]
     P3 --> P4["Phase 4<br/>収束制御 & オーケストレーション<br/>(完了)"]
     P4 --> P5["Phase 5<br/>4-Agent & 自律ループ検証<br/>(完了)"]
-    P5 -.-> P6["Phase 6〜<br/>本番論文執筆・投稿<br/>(次期)"]
+    P5 --> P6["Phase 6<br/>論文骨格・全章ドラフト<br/>(進行中)"]
+    P6 --> P7["Phase 7<br/>実験完了・最終収束<br/>(次期)"]
 ```
 
 | フェーズ | 主な目標 | 主成果物 | ステータス | 関連ADR |
@@ -29,7 +30,8 @@ flowchart LR
 | **Phase 3** | データ契約とMCPツールの実装 | `schema/anchor.schema.json`, FastMCPサーバー (`mcp-hub`), 各種ツール群 | **完了 (Done)** | [ADR-0007](adr/0007-immutable-core-anchor-and-triangular-alignment.md), [ADR-0008](adr/0008-empirical-grounding-and-threats-to-validity.md), [ADR-0010](adr/0010-aider-search-replace-patching-and-git-rollback.md) |
 | **Phase 4** | 収束制御・オーケストレーション基盤 | 収束スコア $U(t)$ 計算器, 三角論理突合機, Scope Calibration, オーケストレーターCLI | **完了 (Done)** | [ADR-0007](adr/0007-immutable-core-anchor-and-triangular-alignment.md), [ADR-0009](adr/0009-severity-score-and-area-chair-calibration.md) |
 | **Phase 5** | エージェント定義とAntigravity連携 | 4エージェント定義, 宣言的RBAC, Antigravityプラグイン (`rcn-academic-suite`), 自律改善ループ | **完了 (Done)** | [ADR-0005](adr/0005-4-agent-architecture-and-mcp-infrastructure.md), [ADR-0006](adr/0006-academic-rewrite-rules-and-citation-verification.md) |
-| **Phase 6〜** | 論文執筆・評価実験・組版収束・研究会発表 | `src/*.md`, `dist/paper_draft.docx`, 発表スライド | **次期 (Next)** | [ADR-0002](adr/0002-inside-out-writing-and-task-lock.md), [ADR-0004](adr/0004-ssot-context-and-terminology-governance.md) |
+| **Phase 6** | 実論文執筆（論文骨格・全章ドラフト完成） | `context/anchor.json`, `src/00〜06.md`（実験空枠骨格）, `dist/paper_draft.docx` | **進行中 (In Progress)** | [ADR-0002](adr/0002-inside-out-writing-and-task-lock.md), [ADR-0007](adr/0007-immutable-core-anchor-and-triangular-alignment.md), [ADR-0011](adr/0011-autonomous-anchor-generation-from-proposal.md) |
+| **Phase 7** | システム・実験完了と最終収束・発表準備 | `data/experiments.db`（実測値注入）, 最終提出原稿, 発表スライド | **次期 (Next)** | [ADR-0008](adr/0008-empirical-grounding-and-threats-to-validity.md), [ADR-0009](adr/0009-severity-score-and-area-chair-calibration.md) |
 
 ---
 
@@ -168,17 +170,49 @@ flowchart LR
 
 ---
 
-### Phase 6以降: 論文執筆・評価・投稿（詳細未決定）
-- **概要**:
-  - 情報処理学会（IPSJ）DBS/IFAT合同研究会（2026年11月13日締切、最大6ページ）に向けた本番原稿の執筆・実験・推敲・組版収束。
-  - Phase 5 で完成した自律型マルチエージェント基盤を活用し、実データ・実実験に基づく章別Inside-Out執筆を実施します。
-- **主な実施予定項目（詳細未決定）**:
-  - [ ] コア章（第3章 提案手法、第4章 実装）の本番執筆と実測値連携
-  - [ ] 評価章（第5章 実験と考察、妥当性への脅威）のデータ集計と図表作成
-  - [ ] 導入（第1章）、関連研究（第2章）、結言（第6章）の三角論理突合
-  - [ ] アブストラクト作成・6ページ厳格組版収束・最終提出
-  - [ ] 研究会発表準備（スライド作成・発表練習）
-- **備考**: 具体的なスケジュール、章別バジェット配分、タスク割り当ては Phase 5 完了後に策定します。
+### Phase 6: 実論文執筆（論文骨格・全章ドラフト完成 / 進行中）
+- **目的**: 
+  - 情報処理学会（IPSJ）DBS/IFAT合同研究会（2026年11月13日締切、最大6ページ厳守）の本番論文執筆。
+  - システム実装・実験実施と並行して進めるため、**実験データは空枠（プレースホルダー）とするが、各章で記述する論理展開・構成・数理モデル・関連研究・考察フレームを完全に確定した論文骨格ドラフトを完成**させる。
+- **実施内容（全8マイルストーン / 2-Step執筆体制）**:
+  - [x] **Milestone 6.1: 不変コアアンカーの正式確定 (完了)**
+    - `context/research_context.md` から `scripts/init_anchor.py` を用いて 2大貢献（C1: 履修系統図データに対するグラフ×ベクトルハイブリッド検索の技術的優位性の実証、C2: インタビュー調査に基づく履修探索支援システムの質的有効性の実証）および数式記号表（$C, E_{\text{pre}}, E_{\text{rel}}, q, \mathbf{v}$ 等）を定義した公式 `context/anchor.json` を生成・検証。
+  - [x] **Milestone 6.2.1: 実装資産 (`course-navigator`) の透過マウントとインデックス整備 (完了)**
+    - 隣接リポジトリ `C:\dev\course-navigator` を Windows ディレクトリジャンクション（`mklink /J`）により `external/course-navigator` として透過マウント（`.gitignore` 登録により Git 汚染完全防止）。
+    - 主要構成（PostgreSQL DDL, Neo4j APOC, FastAPI ルーター, Ingestion, `compose.yaml`）を要約した `context/system_overview.md` を配備。
+    - `RBACEnforcer` による `external/` 配下の完全 Read-Only 保護。
+  - [x] **Milestone 6.2-A: コア章ドラフト Step 1（Agentブランチ参照：第3章提案手法 & 第4章 4.1/4.3システム統合） (完了)**
+    - `external/course-navigator` の `agent` ブランチを起点とし、第3章（2層データモデル、2-Phaseハイブリッド探索、RRF統合、決定論的根拠生成・事後DB照合）および第4章 4.1節（全体構成）・4.3節（Google ADK 2層エラー隔離、MCP連携、出典検証UI）を先行執筆。4.2節はインターフェース枠組みを配置（Mode A / バジェット・文体・引用監査完全合格）。
+  - [x] **Milestone 6.2 Intermission: 手動ブランチ切替 & 再インデックス（完了）**
+    - ユーザーによる `C:\dev\course-navigator` での `ingestion` ブランチへの手動 Git チェックアウト、および `scripts/index_system_assets.py` による `context/system_overview.md`（Pydanticスキーマ、4様式PDFパーサー、Neo4j `UNWIND` クエリ）の再同期。
+  - [x] **Milestone 6.2-B: コア章ドラフト Step 2（Ingestionブランチ参照：第4章 4.2データパイプライン & 第3章 3.1突合）（完了）**
+    - `ingestion` ブランチの実装（駒澤大学シラバス6,803科目・履修系統図23 PDF取得、`pypdf` 座標ベース4様式パーサー、NFKC＋ローマ数字名寄せ、Neo4j 1,000件単位 `UNWIND` バッチ投入）に基づき第4章 4.2節を完筆（1,399字 / 適正範疇）。第3章 3.1節の数理データモデルとの属性整合性を突合・同期（3,187字 / 適正範疇、Mode A監査完全合格）。
+  - [x] **Milestone 6.3: 実験空枠・考察ドラフト（第5章 評価実験）（完了）**
+    - 4手法技術比較の空テーブル枠（`{#tbl:eval_tech}`、`[EXPERIMENT_DATA_PENDING]`）、質的インタビュー調査の4観点評価枠組み（`{#tbl:eval_interview}`、`[INTERVIEW_DATA_PENDING]`）、義務的考察4部構成（優位性・トレードオフ・限界・妥当性への脅威）の完筆（2,799字 / 適正範疇、Mode B監査完全合格）。
+  - [ ] **Milestone 6.4: 関連研究ドラフト（第2章 関連研究）**
+    - `bib/references.bib` の実在文献群に基づき、2.1 シラバス検索・RAG、2.2 カリキュラムトポロジー・前提関係学習、2.3 XAI意思決定支援の3節構成で4軸差分マトリクスを執筆（`survey_specialist`）。
+  - [ ] **Milestone 6.5: 外殻章ドラフト（第1章 はじめに / 第6章 おわりに / アブストラクト）**
+    - 学生の「防衛的選択（楽単選び）」の動機付けから三角論理突合（1章 ↔ 5章 ↔ 6章）を満たす導入・結論・確定アブストラクトの執筆。
+  - [ ] **Milestone 6.6: 全体統合・初期品質監査（Phase 6 完了ゲート）**
+    - 6ページ以内バジェット検査（`scripts/audit_paper.py`）、未解決参照ゼロ確認、Pandoc による `dist/paper_draft.docx` の初期ビルド検証。
+- **Exit Criteria (達成基準)**:
+  - 全章（00〜06）の文章・数理モデル・関連研究・考察が隙間なく完筆していること。
+  - 第5章のデータ枠がプレースホルダーとして整然と配置されていること。
+  - 6ページ制限を逸脱しない分量配分であること。
+  - Word原稿のビルドがエラーなく成功すること。
+
+---
+
+### Phase 7: システム・実験完了と最終収束・発表準備（次期）
+- **目的**:
+  - `course-navigator` におけるシステム実装および評価実験の完了。
+  - 実測値・インタビュー結果の論文空データ枠への注入と、自動収束ループ（`orchestrator`）による最終採択品質原稿の生成。
+- **主な実施予定項目**:
+  - [ ] PostgreSQL + `pgvector` および Neo4j 上での4手法比較ベンチマーク実行と `data/experiments.db` への確定値登録
+  - [ ] プロトタイプを用いた学生インタビュー調査の実施と定性評価データの抽出
+  - [ ] `orchestrator`（Area Chair / Peer Reviewer / Agent Reviser）による自律改善ループの実行と三角論理突合・Scope Calibration
+  - [ ] 最終提出用 Word 原稿 (`dist/paper_draft.docx`) のビルドおよび学会提出（2026年11月13日締切）
+  - [ ] 研究会発表スライド作成（`context/research_context.md` のスライド構成案に基づく）
 
 ---
 
