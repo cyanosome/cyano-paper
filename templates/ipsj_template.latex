@@ -1,0 +1,81 @@
+%% templates/ipsj_template.latex
+%% 情報処理学会(IPSJ) 研究報告用 Pandoc LaTeX テンプレート
+%% 準拠: ipsj.cls (v4.1), ipsjtech.sty, tech-jsample.tex
+
+\documentclass[submit,techrep$if(anonymous)$,noauthor$endif$]{templates/ipsj/ipsj}
+
+\usepackage[dvipdfmx]{graphicx}
+\usepackage{latexsym}
+\usepackage{amsmath,amssymb}
+\usepackage{bm}
+\usepackage{array}
+
+%% Pandoc 標準マクロの互換性確保
+\providecommand{\tightlist}{%
+  \setlength{\itemsep}{0pt}\setlength{\parskip}{0pt}}
+
+$if(highlighting-macros)$
+$highlighting-macros$
+$endif$
+
+%% 表組用互換設定
+$if(tables)$
+\usepackage{longtable,booktabs,array}
+$endif$
+
+%% URL 表示設定
+\usepackage{url}
+
+\begin{document}
+
+%% タイトル
+\title{$title$}
+$if(etitle)$
+\etitle{$etitle$}
+$endif$
+
+%% 所属および著者
+$if(affiliations)$
+$for(affiliations)$
+\affiliate{$it.id$}{$it.name$}
+$endfor$
+$else$
+\affiliate{INST}{情報処理学会\\ Information Processing Society of Japan}
+$endif$
+
+$if(authors)$
+$for(authors)$
+\author{$it.name$}{$if(it.ename)$$it.ename$$else$Author$endif$}{$if(it.affil)$$it.affil$$else$INST$endif$}$if(it.email)$[$it.email$]$endif$
+$endfor$
+$else$
+$for(author)$
+\author{$author.name$}{Author}{INST}
+$endfor$
+$endif$
+
+%% アブストラクト
+$if(abstract)$
+\begin{abstract}
+$abstract$
+\end{abstract}
+$endif$
+
+%% キーワード
+$if(keywords)$
+\begin{jkeyword}
+$for(keywords)$$it$$sep$，$endfor$
+\end{jkeyword}
+$endif$
+
+\maketitle
+
+%% 本文 (各章)
+$body$
+
+%% 参考文献
+$if(bibliography)$
+\bibliographystyle{templates/ipsj/ipsjsort}
+\bibliography{$for(bibliography)$$bibliography$$sep$,$endfor$}
+$endif$
+
+\end{document}

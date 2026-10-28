@@ -48,3 +48,19 @@ def test_check_page_budget(pandoc_tool: PandocTool):
     assert res["page_limit"] == 6.0
     assert res["status"] in ["適正 (ON_TRACK)", "不足 (UNDER_BUDGET)", "超過 (OVER_BUDGET)"]
     assert len(res["chapters"]) >= 7
+
+
+def test_build_draft_latex(pandoc_tool: PandocTool):
+    """LaTeX Migration パイプラインによる sample_draft の生成検証"""
+    server = MCPServer("test-pandoc")
+    pandoc_tool.register(server)
+
+    build_func = next(t.fn for t in server._tool_manager.list_tools() if t.name == "pandoc_build_draft")
+    res = build_func(target="sample")
+
+    assert res["success"] is True
+    assert res["target"] == "sample"
+    assert "sample_draft.tex" in res["tex_path"]
+    assert "sample_draft.pdf" in res["pdf_path"]
+    assert res["size_kb"] > 0
+    assert Path(res["pdf_path"]).exists()

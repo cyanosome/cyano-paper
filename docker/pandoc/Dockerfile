@@ -29,16 +29,22 @@ RUN wget -q -O crossref.tar.xz "https://github.com/lierdakil/pandoc-crossref/rel
     && tar --no-same-owner --no-same-permissions -xf crossref.tar.xz
 
 # ==========================================
-# Stage 2: Runtime (最小権限・最小構成の実行環境)
+# Stage 2: Runtime (最小権限・最小構成の実行環境 + TeX Live 日本語組版)
 # ==========================================
 FROM ubuntu:24.04 AS runtime
 
 ARG DEBIAN_FRONTEND=noninteractive
 
-# ランタイムにはフォントのみをインストール（ビルドツール・ネットワークツールは全排除）
+# ランタイムにはフォントおよび TeX Live 日本語パッケージ・Pythonをインストール
 RUN apt-get update && apt-get install -y --no-install-recommends \
     fonts-ipaexfont \
     fonts-noto-cjk \
+    texlive-lang-japanese \
+    texlive-latex-recommended \
+    texlive-latex-extra \
+    latexmk \
+    python3 \
+    python3-pip \
     && rm -rf /var/lib/apt/lists/*
 
 # Builderステージからバイナリのみを root:root (0755) 権限で明示的に配置
