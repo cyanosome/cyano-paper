@@ -48,6 +48,7 @@ class TriangularAligner:
         "latency_reduction_ratio": ["latency", "実行時間", "処理時間", "短縮", "削減", "レイテンシ"],
         "pruned_nodes_count": ["pruned", "枝刈り", "プルーニング", "早期枝刈り"],
         "constraint_satisfaction_rate": ["constraint", "制約充足率", "充足率", "feasibility"],
+        "qualitative_interview_evaluation": ["interview", "インタビュー", "質的", "試用", "プロトタイプ", "アンケート"],
     }
 
     def __init__(self, workspace_root: Path | str, db_path: Optional[Path | str] = None):
@@ -272,7 +273,12 @@ class TriangularAligner:
     ) -> Tuple[List[AlignmentRecord], List[FindingItem]]:
         """ファイルパスから自動でテキストを読み込み三角論理突合を実行"""
         if anchor_file is None:
-            anchor_file = self.workspace_root / "context" / "anchor.sample.json"
+            real_anchor = self.workspace_root / "context" / "anchor.json"
+            sample_anchor = self.workspace_root / "context" / "anchor.sample.json"
+            if target_dir.name != "sample_src" and real_anchor.exists():
+                anchor_file = real_anchor
+            else:
+                anchor_file = sample_anchor
 
         if not anchor_file.exists():
             return [], [

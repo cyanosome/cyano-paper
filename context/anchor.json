@@ -1,0 +1,135 @@
+{
+  "$schema": "./schema/anchor.schema.json",
+  "paper_metadata": {
+    "title_ja": "カリキュラム構造把握のための公開シラバス知識グラフと大規模言語モデルによる履修探索システムとインタービュー調査による検討",
+    "title_en": "Course Exploration System Using Public Syllabus Knowledge Graphs and Large Language Models for Understanding Curriculum Structure and Its Investigation via Interview Survey",
+    "target_venue": "情報処理学会 第184回 DBS / 第165回 IFAT 合同研究会",
+    "target_deadline": "2026-11-13",
+    "page_limit": 6,
+    "authors": [
+      {
+        "name_ja": "（著者名省略）",
+        "name_en": "(Author Name Omitted)",
+        "affiliation_ja": "（所属機関省略）",
+        "affiliation_en": "(Affiliation Omitted)"
+      }
+    ],
+    "keywords_ja": [
+      "知識グラフ",
+      "大規模言語モデル",
+      "履修探索システム",
+      "カリキュラム構造",
+      "ハイブリッド検索",
+      "インタビュー調査"
+    ],
+    "keywords_en": [
+      "Knowledge Graph",
+      "Large Language Models",
+      "Course Exploration System",
+      "Curriculum Structure",
+      "Hybrid Retrieval",
+      "Interview Survey"
+    ],
+    "structured_abstract": {
+      "background": "大学の履修選択は学修の質を大きく左右する重要な意思決定であるが，現行の公開シラバスは個別科目の断片的な点の情報にとどまっており，カリキュラム全体の構造や科目間のつながりを俯瞰することが困難である．",
+      "problem": "専門知識の非対称性と探索の摩擦により，学生は自身の将来像や学習順序に基づいた科目選択を行えず，単位取得の容易さを優先する防衛的な選択に陥りやすいという課題が存在する．",
+      "proposed_approach": "本研究では，大学の公開シラバスと履修系統図から科目間の依存関係および概念的関連性を保持する知識グラフを構築し，大規模言語モデルとの対話を通じて知識グラフを探索し履修科目とその選択順序を提案するシステムを試作した．",
+      "key_results": "シラバスおよび履修系統図データに対するグラフ構造とベクトル検索のハイブリッド探索の技術的比較枠組みを構築するとともに，プロトタイプの試用とインタビュー調査を通じてシステムの実現可能性と科目選択への影響を検証する．",
+      "conclusion": "本稿では，提案システムの実現可能性を示すとともに，グラフ構造の導入が学生のカリキュラム構造把握および科目選択に与える影響について，プロトタイプの試用とインタビュー調査に基づく検証結果を報告する．"
+    }
+  },
+  "contributions": [
+    {
+      "id": "C1",
+      "title": "履修系統図データに対するグラフ×ベクトルハイブリッド検索の技術的優位性の実証",
+      "claim_ja": "大学の公開シラバスおよび履修系統図から構築した2層知識モデルに対し，PostgreSQL（pgvector）による意味的類似度検索とNeo4jによる前提・関連トポロジー探索を統合したハイブリッド検索アーキテクチャを設計し，単一のベクトル検索やグラフ検索に対する技術的優位性を明らかにした点．",
+      "claim_en": "Designed a hybrid retrieval architecture integrating semantic vector search (PostgreSQL/pgvector) and prerequisite topology traversal (Neo4j) over a two-layer syllabus and curriculum graph model, demonstrating its technical superiority over standalone vector or graph retrieval methods.",
+      "target_section_method": "3.1, 3.2",
+      "target_section_eval": "5.2",
+      "expected_metric": "constraint_satisfaction_rate",
+      "target_baseline": "Pure Vector / Vector+Metadata / Pure Graph"
+    },
+    {
+      "id": "C2",
+      "title": "プロトタイプ試用とインタビュー調査に基づく履修探索支援システムの質的有効性の実証",
+      "claim_ja": "大規模言語モデルとの対話を通じて知識グラフを探索し根拠付きで履修科目と選択順序を提示するプロトタイプを試作し，学生による試用とインタビュー調査を通じて，カリキュラム構造の把握および防衛的選択から主体的選択への変容に対する有効性を質的に明らかにした点．",
+      "claim_en": "Developed an interactive course exploration prototype utilizing LLMs and knowledge graphs to suggest evidence-grounded course sequences, and qualitatively validated its impact on students' curriculum comprehension and shift from defensive to proactive course selection through prototype trials and interview surveys.",
+      "target_section_method": "3.3, 4.1, 4.3",
+      "target_section_eval": "5.3",
+      "expected_metric": "qualitative_interview_evaluation",
+      "target_baseline": "Conventional Syllabus RDB Search"
+    }
+  ],
+  "global_notation_table": [
+    {
+      "symbol": "$G$",
+      "latex_cmd": "G",
+      "definition": "公開シラバスと履修系統図から構築される知識グラフ",
+      "type_or_domain": "G = (C, E_{\\text{pre}} \\cup E_{\\text{rel}})",
+      "first_introduced_section": "3.1"
+    },
+    {
+      "symbol": "$C$",
+      "latex_cmd": "C",
+      "definition": "大学で開講される全科目の有限ノード集合",
+      "type_or_domain": "C = \\{c_1, c_2, \\dots, c_N\\}",
+      "first_introduced_section": "3.1"
+    },
+    {
+      "symbol": "$c_i$",
+      "latex_cmd": "c_i",
+      "definition": "個別の科目ノード（シラバス属性・単位・開講期を保持）",
+      "type_or_domain": "c_i \\in C",
+      "first_introduced_section": "3.1"
+    },
+    {
+      "symbol": "$E_{\\text{pre}}$",
+      "latex_cmd": "E_{\\text{pre}}",
+      "definition": "履修系統図に基づく科目間の前提・後続依存関係を表す有向エッジ集合",
+      "type_or_domain": "E_{\\text{pre}} \\subseteq C \\times C",
+      "first_introduced_section": "3.1"
+    },
+    {
+      "symbol": "$E_{\\text{rel}}$",
+      "latex_cmd": "E_{\\text{rel}}",
+      "definition": "シラバス記述から抽出された科目間の概念的関連性を表すエッジ集合",
+      "type_or_domain": "E_{\\text{rel}} \\subseteq C \\times C",
+      "first_introduced_section": "3.1"
+    },
+    {
+      "symbol": "$q$",
+      "latex_cmd": "q",
+      "definition": "学生が対話インタフェースに入力する自然言語の履修探索クエリ",
+      "type_or_domain": "Natural language query string",
+      "first_introduced_section": "3.2"
+    },
+    {
+      "symbol": "$\\mathbf{v}(x)$",
+      "latex_cmd": "\\mathbf{v}(x)",
+      "definition": "テキスト要素 $x$（クエリ $q$ または科目シラバス $c_i$）の $d$ 次元埋め込みベクトル",
+      "type_or_domain": "\\mathbf{v}(x) \\in \\mathbb{R}^d",
+      "first_introduced_section": "3.2"
+    },
+    {
+      "symbol": "$C_{\\text{seed}}$",
+      "latex_cmd": "C_{\\text{seed}}",
+      "definition": "Phase 1（ベクトル類似度検索）により抽出された起点（シード）科目集合（上位 $K$ 件）",
+      "type_or_domain": "C_{\\text{seed}} \\subset C, |C_{\\text{seed}}| = K",
+      "first_introduced_section": "3.2"
+    },
+    {
+      "symbol": "$P(c_{\\text{target}})$",
+      "latex_cmd": "P(c_{\\text{target}})",
+      "definition": "Phase 2（グラフトラバース）により導出される目標科目 $c_{\\text{target}}$ に至る有効履修順序パス",
+      "type_or_domain": "Ordered sequence of courses in G",
+      "first_introduced_section": "3.2"
+    },
+    {
+      "symbol": "$h$",
+      "latex_cmd": "h",
+      "definition": "知識グラフ上の前提・関連エッジを展開する最大探索ホップ数",
+      "type_or_domain": "h \\in \\mathbb{N}",
+      "first_introduced_section": "3.2"
+    }
+  ]
+}
