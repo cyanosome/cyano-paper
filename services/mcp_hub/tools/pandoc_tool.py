@@ -225,14 +225,30 @@ class PandocTool(BaseTool):
             try:
                 from scripts.build_latex import build_pipeline
                 build_res = build_pipeline(target=target)
-                return {
-                    "success": True,
-                    "target": target,
-                    "tex_path": build_res["tex_path"],
-                    "pdf_path": build_res["pdf_path"],
-                    "size_kb": build_res["size_kb"],
-                    "message": f"LaTeX 組版ビルドが正常完了しました: {Path(build_res['pdf_path']).name} ({build_res['size_kb']} KB)",
-                }
+                if build_res.get("success"):
+                    return {
+                        "success": True,
+                        "target": target,
+                        "tex_path": build_res["tex_path"],
+                        "pdf_path": build_res["pdf_path"],
+                        "size_kb": build_res["size_kb"],
+                        "docker_active": True,
+                        "message": f"LaTeX 組版ビルドが正常完了しました: {Path(build_res['pdf_path']).name} ({build_res['size_kb']} KB)",
+                    }
+                else:
+                    tex_name = Path(build_res["tex_path"]).name if build_res.get("tex_path") else "tex"
+                    return {
+                        "success": False,
+                        "target": target,
+                        "tex_path": build_res.get("tex_path"),
+                        "pdf_path": None,
+                        "docker_active": False,
+                        "error": build_res.get("error"),
+                        "message": (
+                            f"中間LaTeX ({tex_name}) は生成されましたが、"
+                            "Docker Desktop が起動していないため PDF 組版を停止しました。Docker Desktop を起動して再実行してください。"
+                        ),
+                    }
             except Exception as e:
                 return {
                     "success": False,

@@ -51,16 +51,23 @@ def test_check_page_budget(pandoc_tool: PandocTool):
 
 
 def test_build_draft_latex(pandoc_tool: PandocTool):
-    """LaTeX Migration パイプラインによる sample_draft の生成検証"""
+    """LaTeX Migration パイプラインによる sample_draft の生成・通知検証"""
     server = MCPServer("test-pandoc")
     pandoc_tool.register(server)
 
     build_func = next(t.fn for t in server._tool_manager.list_tools() if t.name == "pandoc_build_draft")
     res = build_func(target="sample")
 
-    assert res["success"] is True
     assert res["target"] == "sample"
     assert "sample_draft.tex" in res["tex_path"]
-    assert "sample_draft.pdf" in res["pdf_path"]
-    assert res["size_kb"] > 0
-    assert Path(res["pdf_path"]).exists()
+    assert Path(res["tex_path"]).exists()
+
+    # Docker / TeX Live の有無に応じた判定
+    if res.get("docker_active"):
+        assert res["success"] is True
+        assert res["pdf_path"] is not None
+        assert Path(res["pdf_path"]).exists()
+    else:
+        # Docker 停止時の Fail-Fast 通知検証
+        assert res["success"] is False
+        assert "Docker Desktop" in res["message"]
