@@ -18,12 +18,20 @@ $word.DisplayAlerts = 0
 try {
     $doc = $word.Documents.Open($baseDocx)
 
+    # ページサイズ設定 (A4: 210mm x 297mm)
+    $doc.PageSetup.PageWidth = 210 * 2.83465
+    $doc.PageSetup.PageHeight = 297 * 2.83465
+
     # ページ余白設定（上: 22mm, 下: 25mm, 左: 17mm, 右: 17mm）
     # Wordの単位はポイント (1mm ≈ 2.83465 pt)
     $doc.PageSetup.TopMargin = 22 * 2.83465
     $doc.PageSetup.BottomMargin = 25 * 2.83465
     $doc.PageSetup.LeftMargin = 17 * 2.83465
     $doc.PageSetup.RightMargin = 17 * 2.83465
+
+    # 2段組設定 (段間隔: 8.25mm ≈ 23.4pt)
+    $doc.PageSetup.TextColumns.SetCount(2)
+    $doc.PageSetup.TextColumns.Spacing = 8.25 * 2.83465
 
     # スタイル定数 (WdBuiltinStyle)
     # -1: wdStyleNormal, -2: wdStyleHeading1, -3: wdStyleHeading2, -4: wdStyleHeading3, -35: wdStyleCaption, -63: wdStyleTitle
