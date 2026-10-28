@@ -6,6 +6,7 @@ services:
     container_name: cyano_pandoc
     volumes:
       - .:/workspace
+      - ./docker/pandoc/entrypoint.sh:/usr/local/bin/entrypoint.sh:ro
     working_dir: /workspace
 
   mcp-hub:

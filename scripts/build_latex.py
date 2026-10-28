@@ -17,11 +17,69 @@ import os
 import shutil
 import subprocess
 import sys
+import re
 from pathlib import Path
 
 
 def get_workspace_root() -> Path:
     return Path(__file__).resolve().parent.parent
+
+
+def postprocess_latex_content(tex: str) -> str:
+    """Pandoc が生成した LaTeX ソースを情報処理学会 2段組仕様に最適化する"""
+    def repl_table(m):
+        full = m.group(0)
+        # \begin{longtable}[]{...} の中身（列定義全体）を取得
+        col_match = re.search(r'\\begin\{longtable\}\[\]\{(.*?)\}\s*\\caption', full, re.DOTALL)
+        if not col_match:
+            return full
+        cols = col_match.group(1).replace(r'\columnwidth', r'\linewidth').strip()
+
+        cap_match = re.search(r'\\caption\{(\\label\{[^}]+\})?(.*?)\}\\tabularnewline', full)
+        label_str = ''
+        caption_text = ''
+        if cap_match:
+            label_str = cap_match.group(1) or ''
+            caption_text = cap_match.group(2).strip()
+
+        if r'\endlastfoot' in full:
+            parts = full.split(r'\endlastfoot', 1)
+            body_and_footer = parts[1]
+            header_match = re.search(r'\\toprule\\noalign\{\}(.*?)\\midrule\\noalign\{\}', parts[0], re.DOTALL)
+            header_content = header_match.group(1) if header_match else ''
+        else:
+            return full
+
+        # 本文部分
+        body = body_and_footer.replace(r'\bottomrule\noalign{}', r'\bottomrule').replace(r'\end{longtable}', '').strip()
+
+        res = [
+            r'\begin{table*}[t]',
+            r'\centering',
+            f'\\caption{{{caption_text}}}{label_str}',
+            f'\\begin{{tabular}}{{{cols}}}',
+            r'\toprule',
+            header_content.strip(),
+            r'\midrule',
+            body,
+            r'\end{tabular}',
+            r'\end{table*}'
+        ]
+        return '\n'.join(res)
+
+    # 1. longtable を 2段組用 table* に変換
+    pattern = re.compile(r'\\begin\{longtable\}\[\]\{@\{.*?\\end\{longtable\}', re.DOTALL)
+    tex = pattern.sub(repl_table, tex)
+    return tex
+
+
+def postprocess_latex_file(tex_file: Path | str) -> None:
+    path = Path(tex_file)
+    if not path.exists():
+        return
+    text = path.read_text(encoding="utf-8")
+    processed = postprocess_latex_content(text)
+    path.write_text(processed, encoding="utf-8")
 
 
 def build_intermediate_latex(target: str = "paper", workspace_root: Path | None = None) -> Path:
@@ -91,12 +149,14 @@ def build_intermediate_latex(target: str = "paper", workspace_root: Path | None 
     )
     if result.returncode != 0:
         if out_tex.exists():
+            postprocess_latex_file(out_tex)
             print(f"[build_latex] [WARN] Pandoc execution failed ({result.stderr.strip()}). Falling back to existing {out_tex.name}")
             return out_tex
         print(f"[build_latex] Pandoc Error:\n{result.stderr}", file=sys.stderr)
         raise RuntimeError(f"Pandoc failed with code {result.returncode}")
 
-    print(f"[build_latex] [OK] Intermediate LaTeX generated: {out_tex} ({out_tex.stat().st_size} bytes)")
+    postprocess_latex_file(out_tex)
+    print(f"[build_latex] [OK] Intermediate LaTeX generated & optimized: {out_tex} ({out_tex.stat().st_size} bytes)")
     return out_tex
 
 
@@ -134,7 +194,14 @@ def compile_latex_to_pdf(tex_path: Path, workspace_root: Path | None = None) -> 
 
     if has_docker:
         try:
-            ping_res = subprocess.run(["docker", "info"], capture_output=True, timeout=3)
+            ping_res = subprocess.run(
+                ["docker", "info"],
+                capture_output=True,
+                text=True,
+                encoding="utf-8",
+                errors="replace",
+                timeout=3,
+            )
             if ping_res.returncode == 0:
                 docker_active = True
                 print(f"[build_latex] Attempting compilation via Docker Compose ...")
@@ -144,11 +211,17 @@ def compile_latex_to_pdf(tex_path: Path, workspace_root: Path | None = None) -> 
                     cwd=str(root),
                     capture_output=True,
                     text=True,
+                    encoding="utf-8",
+                    errors="replace",
                     timeout=180,
                 )
                 if d_res.returncode == 0 and pdf_path.exists():
                     print(f"[build_latex] [OK] PDF successfully compiled via Docker: {pdf_path}")
                     return pdf_path
+                else:
+                    print(f"[build_latex] Docker compilation stdout:\n{d_res.stdout}")
+                    if d_res.stderr:
+                        print(f"[build_latex] Docker compilation stderr:\n{d_res.stderr}", file=sys.stderr)
         except Exception as e:
             print(f"[build_latex] Docker execution failed: {e}")
 
