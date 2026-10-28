@@ -69,3 +69,5 @@ docs/adr/XXXX-kebab-case-title.md
 | [0009](0009-severity-score-and-area-chair-calibration.md) | 重大度欠陥スコア U(t) と最大反復回数（T_max=3）によるArea Chair強制裁定 | **Proposed** | 2026-10-24 | 修正無限ループ防止、欠陥スコア単調減少、振動検知、Scope Calibration |
 | [0010](0010-aider-search-replace-patching-and-git-rollback.md) | Aider互換SEARCH/REPLACE差分パッチ編集とGit自動ロールバック機構の採用 | **Proposed** | 2026-10-24 | 文脈省略事故のゼロ化、一意完全一致差分適用、git revert自動復元 |
 | [0011](0011-autonomous-anchor-generation-from-proposal.md) | 企画書・初期ドラフトからの対話的アンカー自律生成プロトコルとAgentツール化の採用方針 | **Proposed** | 2026-10-24 | 対話的アンカー抽出、スキーマ自己検証、Human-in-the-Loop承認ゲート |
+| [0012](0012-preserve-budget-constraints-and-document-latex-geometry.md) | 論文執筆期間中における既存バジェット制約コードの保持とLaTeX幾何学文字数モデルの参考値採用 | **Accepted** | 2026-10-28 | 執筆中のコード変更を禁止し、13Q/21H幾何学モデルと3パターンの文字数目安を参考値として運用 |
+| [0013](0013-adopt-latex-migration-pipeline.md) | 情報処理学会(IPSJ) LaTeX自動組版パイプライン(LaTeX Migration Pipeline)の正式採用 | **Accepted** | 2026-10-28 | Markdown執筆維持とipsj.cls(v4.1)テンプレート自動注入による2段組PDF完全自動生成 |
