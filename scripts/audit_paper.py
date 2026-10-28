@@ -86,13 +86,13 @@ class ChapterBudget:
 
 
 DEFAULT_CHAPTERS: list[ChapterBudget] = [
-    ChapterBudget("00_abstract.md", "00 アブストラクト", 400, 600, 0.5),
-    ChapterBudget("01_introduction.md", "01 はじめに", 1500, 2000, 1.0),
-    ChapterBudget("02_related_work.md", "02 関連研究", 1200, 1600, 0.8),
-    ChapterBudget("03_proposed_method.md", "03 提案手法", 2500, 3200, 1.5),
-    ChapterBudget("04_implementation.md", "04 実装", 1000, 1400, 0.7),
-    ChapterBudget("05_evaluation.md", "05 実験と考察", 2000, 2800, 1.5),
-    ChapterBudget("06_conclusion.md", "06 おわりに", 800, 1000, 0.5),
+    ChapterBudget("00_abstract.md", "00 アブストラクト", 400, 600, 0.4),
+    ChapterBudget("01_introduction.md", "01 はじめに", 1100, 1600, 0.8),
+    ChapterBudget("02_related_work.md", "02 関連研究", 850, 1300, 0.7),
+    ChapterBudget("03_proposed_method.md", "03 提案手法", 1700, 2400, 1.4),
+    ChapterBudget("04_implementation.md", "04 実装", 750, 1150, 0.7),
+    ChapterBudget("05_evaluation.md", "05 実験と考察", 1400, 2100, 1.4),
+    ChapterBudget("06_conclusion.md", "06 おわりに", 500, 800, 0.4),
 ]
 
 
@@ -151,16 +151,18 @@ class PaperAuditor:
         self.bib_path = repo_root / bib_file
         self.config_path = repo_root / config_file
 
-        # アンカーファイルの解決 (指定があれば優先、無ければ anchor.sample.json -> anchor.json を探索)
+        # アンカーファイルの解決 (指定があれば優先、無ければ本番時は anchor.json -> anchor.sample.json を探索)
         if anchor_file:
             self.anchor_path = repo_root / anchor_file
         else:
             sample_anchor = repo_root / "context" / "anchor.sample.json"
             real_anchor = repo_root / "context" / "anchor.json"
-            if sample_anchor.exists():
+            if target_dir == "sample_src" and sample_anchor.exists():
                 self.anchor_path = sample_anchor
             elif real_anchor.exists():
                 self.anchor_path = real_anchor
+            elif sample_anchor.exists():
+                self.anchor_path = sample_anchor
             else:
                 self.anchor_path = sample_anchor
 

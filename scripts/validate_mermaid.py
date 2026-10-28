@@ -78,7 +78,7 @@ if __name__ == "__main__":
         md_files = list(Path(".").glob("**/*.md"))
         all_passed = True
         for md in md_files:
-            if ".git" in md.parts or ".gemini" in md.parts:
+            if any(p in md.parts for p in [".git", ".gemini", "external", ".venv", "dist"]):
                 continue
             if not validate_markdown_file(md):
                 all_passed = False

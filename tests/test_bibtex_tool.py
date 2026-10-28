@@ -13,8 +13,30 @@ def repo_root() -> Path:
 
 
 @pytest.fixture
-def bibtex_tool(repo_root: Path) -> BibTeXTool:
-    return BibTeXTool(workspace_root=repo_root)
+def bibtex_tool(tmp_path: Path) -> BibTeXTool:
+    bib_dir = tmp_path / "bib"
+    bib_dir.mkdir(parents=True, exist_ok=True)
+    sample_bib = """@article{sample2026,
+  author    = {情報 太郎 and 処理 花子},
+  title     = {マルチエージェント協調による研究論文執筆支援の提案},
+  journal   = {情報処理学会研究報告},
+  volume    = {2026-DBS-184},
+  number    = {1},
+  pages     = {1--6},
+  year      = {2026}
+}
+
+@inproceedings{vaswani2017attention,
+  author    = {Ashish Vaswani and Noam Shazeer and Niki Parmar and Jakob Uszkoreit and Llion Jones and Aidan N Gomez and Łukasz Kaiser and Illia Polosukhin},
+  title     = {Attention is All you Need},
+  booktitle = {Advances in Neural Information Processing Systems (NeurIPS)},
+  volume    = {30},
+  pages     = {5998--6008},
+  year      = {2017}
+}
+"""
+    (bib_dir / "references.bib").write_text(sample_bib, encoding="utf-8")
+    return BibTeXTool(workspace_root=tmp_path)
 
 
 def test_parse_bib_entries():

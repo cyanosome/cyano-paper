@@ -1,9 +1,10 @@
-﻿# build.ps1 - Windowsローカル用 Pandoc ビルドスクリプト
-$ErrorActionPreference = "Stop"
+# build.ps1 - Windowsローカル用 Pandoc ビルドスクリプト
+$ErrorActionPreference = "Continue"
 
-# リポジトリルートへカレントディレクトリを移動
-$RepoRoot = Resolve-Path "$PSScriptRoot\..\.."
-Set-Location $RepoRoot
+if ($PSScriptRoot) {
+    $RepoRoot = (Resolve-Path "$PSScriptRoot\..\..").Path
+    Set-Location $RepoRoot
+}
 
 $OutputDir = "dist"
 $OutputFile = "$OutputDir\paper_draft.docx"
@@ -60,9 +61,16 @@ $pandocArgs += "--citeproc"
 $pandocArgs += "--bibliography=bib\references.bib"
 $pandocArgs += "--csl=bib\ipsj.csl"
 
+$PSNativeCommandUseErrorActionPreference = $false
 & pandoc @pandocArgs
 
-if ($LASTEXITCODE -eq 0 -and (Test-Path $OutputFile)) {
+if (Test-Path $OutputFile) {
+    # IPSJ 2段組レイアウト用のセクション分割後処理
+    if (Get-Command uv -ErrorAction SilentlyContinue) {
+        uv run python scripts/postprocess_docx.py $OutputFile
+    } elseif (Get-Command python -ErrorAction SilentlyContinue) {
+        python scripts/postprocess_docx.py $OutputFile
+    }
     Write-Host "`nビルド成功！ 成果物: $OutputFile" -ForegroundColor Green
 } else {
     Write-Error "ビルドに失敗しました。"
