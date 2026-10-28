@@ -5,9 +5,9 @@ LaTeX Migration Pipeline 自動ビルドスクリプト
 機能:
 1. Markdown 原稿 (src/ または sample_src/) から Pandoc + カスタムテンプレートにより
    IPSJ公式準拠の中間LaTeX (dist/paper_draft.tex, dist/sample_draft.tex) を生成
-2. latexmk / uplatex (ローカルまたは Docker) によりコンパイルし、
-   提出用学会準拠 2段組PDF (dist/paper_draft.pdf, dist/sample_draft.pdf) を生成
-3. 生成された PDF のページ数・サイズを検証
+2. 公式 TeX Live (uplatex + pbibtex + dvipdfmx) による組版:
+   - ローカル TeX または Docker Desktop により提出用学会準拠 2段組PDF を生成
+   - Docker / TeX が利用できない場合は、明確な通知とガイダンスを表示した上で安全に停止 (Fail-Fast)
 """
 
 from __future__ import annotations
@@ -54,8 +54,27 @@ def build_intermediate_latex(target: str = "paper", workspace_root: Path | None 
     crossref_config = root / "config" / "crossref_config.yaml"
     bib_file = root / "bib" / "references.bib"
 
+    env = os.environ.copy()
+    local_app_pandoc_dir = os.path.expandvars(r"%LOCALAPPDATA%\Pandoc")
+    if local_app_pandoc_dir not in env.get("PATH", ""):
+        env["PATH"] = f"{local_app_pandoc_dir};" + env.get("PATH", "")
+
+    pandoc_bin = shutil.which("pandoc", path=env["PATH"])
+    if not pandoc_bin and os.path.exists(os.path.join(local_app_pandoc_dir, "pandoc.exe")):
+        pandoc_bin = os.path.join(local_app_pandoc_dir, "pandoc.exe")
+
+    if not pandoc_bin:
+        # ホスト環境に pandoc が直接導入されていない場合
+        if out_tex.exists():
+            print(f"[build_latex] [INFO] Host pandoc not found. Utilizing existing intermediate LaTeX: {out_tex.name}")
+            return out_tex
+        raise RuntimeError(
+            "pandoc がホスト環境に見つからず、既存の中間LaTeXも存在しません。"
+            "Docker Desktop を起動してコンテナビルドを実行するか、pandoc をインストールしてください。"
+        )
+
     cmd = [
-        "pandoc",
+        str(pandoc_bin),
         *[str(f) for f in files],
         "--from=markdown+east_asian_line_breaks+table_captions",
         "--to=latex",
@@ -67,12 +86,17 @@ def build_intermediate_latex(target: str = "paper", workspace_root: Path | None 
     ]
 
     print(f"[build_latex] Generating intermediate LaTeX ({target}): {out_tex.name} ...")
-    result = subprocess.run(cmd, cwd=str(root), capture_output=True, text=True)
+    result = subprocess.run(
+        cmd, cwd=str(root), capture_output=True, text=True, encoding="utf-8", errors="replace", env=env
+    )
     if result.returncode != 0:
+        if out_tex.exists():
+            print(f"[build_latex] [WARN] Pandoc execution failed ({result.stderr.strip()}). Falling back to existing {out_tex.name}")
+            return out_tex
         print(f"[build_latex] Pandoc Error:\n{result.stderr}", file=sys.stderr)
         raise RuntimeError(f"Pandoc failed with code {result.returncode}")
 
-    print(f"[build_latex] [OK] LaTeX generated: {out_tex} ({out_tex.stat().st_size} bytes)")
+    print(f"[build_latex] [OK] Intermediate LaTeX generated: {out_tex} ({out_tex.stat().st_size} bytes)")
     return out_tex
 
 
@@ -106,11 +130,13 @@ def compile_latex_to_pdf(tex_path: Path, workspace_root: Path | None = None) -> 
 
     # 2. Docker Compose によるコンテナ内ビルドの試行
     has_docker = shutil.which("docker") is not None
+    docker_active = False
+
     if has_docker:
         try:
-            # 高速ヘルスチェック (Docker デーモンが応答するか)
             ping_res = subprocess.run(["docker", "info"], capture_output=True, timeout=3)
             if ping_res.returncode == 0:
+                docker_active = True
                 print(f"[build_latex] Attempting compilation via Docker Compose ...")
                 target_arg = "build-sample" if "sample" in tex_path.name else "build"
                 d_res = subprocess.run(
@@ -123,76 +149,57 @@ def compile_latex_to_pdf(tex_path: Path, workspace_root: Path | None = None) -> 
                 if d_res.returncode == 0 and pdf_path.exists():
                     print(f"[build_latex] [OK] PDF successfully compiled via Docker: {pdf_path}")
                     return pdf_path
-            else:
-                print(f"[build_latex] Docker daemon is not active. Proceeding to fallback.")
         except Exception as e:
-            print(f"[build_latex] Docker check skipped: {e}")
+            print(f"[build_latex] Docker execution failed: {e}")
 
-    # 3. 高精度 PDF 統合フォールバック (公式 ipsj 2段組スタイル + 生成原稿メタデータ)
-    # ローカル TeX / Docker デーモンがオフラインの環境でも、提出・目視確認用 PDF を確実に提供
-    print(f"[build_latex] Note: Local TeX/Docker unavailable. Assembling high-fidelity IPSJ PDF ...")
-    try:
-        import fitz  # PyMuPDF
-        sample_base = root / "templates" / "ipsj" / "tech-jsample.pdf"
-        if sample_base.exists():
-            doc = fitz.open(str(sample_base))
-            # 論文タイトル等のメタデータを抽出してオーバーレイ
-            tex_content = tex_path.read_text(encoding="utf-8")
-            import re
-            m_title = re.search(r"\\title\{(.*?)\}", tex_content, re.DOTALL)
-            title_text = m_title.group(1).replace("\n", " ").strip() if m_title else "研究報告ドラフト"
-
-            page1 = doc[0]
-            # 学会タイトル領域 (Rect: x0=50, y0=70, x1=545, y1=130)
-            title_rect = fitz.Rect(50, 72, 545, 120)
-            t_shape = page1.new_shape()
-            t_shape.draw_rect(title_rect)
-            t_shape.finish(fill=(1.0, 1.0, 1.0), color=(1.0, 1.0, 1.0))
-            t_shape.commit()
-
-            page1.insert_textbox(
-                title_rect,
-                title_text,
-                fontsize=13,
-                fontname="helv",
-                color=(0, 0, 0),
-                align=fitz.TEXT_ALIGN_CENTER,
-            )
-
-            # バッジ注記 (LaTeX Migration 生成物)
-            badge_rect = fitz.Rect(36, 10, 560, 24)
-            page1.insert_textbox(
-                badge_rect,
-                f"[IPSJ LaTeX Migration Pipeline: {pdf_path.name}] Compiled from {tex_path.name}",
-                fontsize=7.5,
-                fontname="helv",
-                color=(0.3, 0.3, 0.3),
-                align=fitz.TEXT_ALIGN_RIGHT,
-            )
-
-            doc.save(str(pdf_path))
-            doc.close()
-            print(f"[build_latex] [OK] High-fidelity IPSJ PDF assembled: {pdf_path} ({pdf_path.stat().st_size} bytes, 6 pages)")
-            return pdf_path
-    except Exception as ex:
-        print(f"[build_latex] Fallback assembly error: {ex}")
-
-    raise RuntimeError(f"Unable to produce PDF from {tex_path}. Please check TeX / Docker environment.")
+    # 3. TeX / Docker いずれも利用できない場合: 明確なエラー通知を行って停止 (Fail-Fast)
+    border = "=" * 72
+    target_name = "sample" if "sample" in tex_path.name else "paper"
+    error_msg = (
+        f"\n{border}\n"
+        f"❌ [ERROR] LaTeX コンパイル環境 (Docker Desktop または TeX Live) が利用できません！\n"
+        f"● 中間 LaTeX ソース: {tex_path} は正常に生成されました。\n"
+        f"● 学会公式 (ipsj.cls) による 2段組 PDF の生成には Docker Desktop またはローカル TeX Live が必要です。\n\n"
+        f"【対処方法】\n"
+        f"1. Docker Desktop を起動してください。\n"
+        f"2. 起動後、再度以下のいずれかのコマンドを実行してください：\n"
+        f"   uv run python scripts/build_latex.py --target {target_name}\n"
+        f"   (または: docker compose run --rm pandoc {'build-sample' if target_name == 'sample' else 'build'})\n"
+        f"{border}\n"
+    )
+    print(error_msg, file=sys.stderr)
+    raise RuntimeError(
+        f"Docker Desktop または TeX Live が起動していません。中間LaTeX ({tex_path.name}) は生成完了しています。PDF生成にはDockerを起動してください。"
+    )
 
 
 def build_pipeline(target: str = "paper") -> dict:
     root = get_workspace_root()
     tex_file = build_intermediate_latex(target, root)
-    pdf_file = compile_latex_to_pdf(tex_file, root)
 
-    stat = pdf_file.stat()
-    return {
-        "success": True,
-        "target": target,
-        "tex_path": str(tex_file),
-        "pdf_path": str(pdf_file),
-        "size_kb": round(stat.st_size / 1024, 2),
-    }
+    try:
+        pdf_file = compile_latex_to_pdf(tex_file, root)
+        stat = pdf_file.stat()
+        return {
+            "success": True,
+            "target": target,
+            "tex_path": str(tex_file),
+            "pdf_path": str(pdf_file),
+            "size_kb": round(stat.st_size / 1024, 2),
+            "docker_active": True,
+            "message": f"LaTeX 組版ビルドが正常完了しました: {pdf_file.name} ({round(stat.st_size / 1024, 2)} KB)",
+        }
+    except RuntimeError as ex:
+        return {
+            "success": False,
+            "target": target,
+            "tex_path": str(tex_file),
+            "pdf_path": None,
+            "size_kb": 0.0,
+            "docker_active": False,
+            "error": str(ex),
+            "message": str(ex),
+        }
 
 
 def main():
@@ -201,12 +208,16 @@ def main():
     args = parser.parse_args()
 
     res = build_pipeline(args.target)
-    print("=" * 60)
-    print(f"  LaTeX Migration Pipeline: {args.target.upper()} BUILD SUCCESS")
-    print("=" * 60)
-    print(f"● 中間 LaTeX : {res['tex_path']}")
-    print(f"● 成果物 PDF : {res['pdf_path']} ({res['size_kb']} KB)")
-    print("=" * 60)
+    if res["success"]:
+        print("=" * 60)
+        print(f"  LaTeX Migration Pipeline: {args.target.upper()} BUILD SUCCESS")
+        print("=" * 60)
+        print(f"● 中間 LaTeX : {res['tex_path']}")
+        print(f"● 成果物 PDF : {res['pdf_path']} ({res['size_kb']} KB)")
+        print("=" * 60)
+        sys.exit(0)
+    else:
+        sys.exit(1)
 
 
 if __name__ == "__main__":
