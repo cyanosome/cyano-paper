@@ -2,7 +2,7 @@
 %% 情報処理学会(IPSJ) 研究報告用 Pandoc LaTeX テンプレート
 %% 準拠: ipsj.cls (v4.1), ipsjtech.sty, tech-jsample.tex
 
-\documentclass[submit,techrep$if(anonymous)$,noauthor$endif$]{templates/ipsj/ipsj}
+\documentclass[submit,techrep$if(anonymous)$,noauthor$endif$]{ipsj}
 
 \usepackage[dvipdfmx]{graphicx}
 \usepackage{latexsym}
@@ -13,6 +13,9 @@
 %% Pandoc 標準マクロの互換性確保
 \providecommand{\tightlist}{%
   \setlength{\itemsep}{0pt}\setlength{\parskip}{0pt}}
+\providecommand{\phantomsection}{}
+\providecommand{\newblock}{}
+\providecommand{\doi}[1]{\url{https://doi.org/#1}}
 
 $if(highlighting-macros)$
 $highlighting-macros$
@@ -20,7 +23,7 @@ $endif$
 
 %% 表組用互換設定
 $if(tables)$
-\usepackage{longtable,booktabs,array}
+\usepackage{longtable,booktabs,array,calc}
 $endif$
 
 %% URL 表示設定
