@@ -39,6 +39,30 @@ def test_sample_anchor_valid(repo_root: Path):
     assert len(errors) == 0
 
 
+def test_production_anchor_valid(repo_root: Path):
+    """本番用 context/anchor.json (Milestone 6.1) がスキーマおよびセマンティック規則に完全に適合すること"""
+    anchor_path = repo_root / "context" / "anchor.json"
+    schema_path = repo_root / "context" / "schema" / "anchor.schema.json"
+
+    assert anchor_path.exists(), "context/anchor.json が存在しません"
+    is_valid, errors = validate_anchor_file(anchor_path, schema_path)
+    assert is_valid, f"Production anchor validation failed with errors: {errors}"
+    assert len(errors) == 0
+
+    with open(anchor_path, "r", encoding="utf-8") as f:
+        data = json.load(f)
+
+    # Milestone 6.1 必須要件の検査 (C1, C2 の2大貢献と数理記号表)
+    contribs = data["contributions"]
+    assert len(contribs) == 2
+    assert contribs[0]["id"] == "C1"
+    assert contribs[1]["id"] == "C2"
+
+    symbols = {n["symbol"] for n in data["global_notation_table"]}
+    for required_sym in ["$G$", "$C$", "$E_{\\text{pre}}$", "$E_{\\text{rel}}$", "$q$", "$\\mathbf{v}(x)$"]:
+        assert required_sym in symbols, f"必須記号 {required_sym} が global_notation_table に含まれていません"
+
+
 def test_missing_required_field_fails(sample_anchor_data: dict, anchor_schema: dict):
     """必須フィールド (例: structured_abstract.key_results) 欠損時のスキーマエラー検出"""
     invalid_data = copy.deepcopy(sample_anchor_data)

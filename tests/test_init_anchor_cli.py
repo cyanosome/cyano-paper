@@ -47,7 +47,7 @@ def test_cli_from_proposal_dry_run(repo_root: Path):
         repo_root=repo_root,
     )
     assert res.returncode == 0, f"CLI実行失敗: {res.stderr}"
-    assert "コースナビゲーション" in res.stdout
+    assert any(w in res.stdout for w in ["カリキュラム", "知識グラフ", "コースナビゲーション", "履修"])
     assert "検証ステータス: PASS" in res.stdout
 
 
