@@ -16,6 +16,8 @@
 \providecommand{\phantomsection}{}
 \providecommand{\newblock}{}
 \providecommand{\doi}[1]{\url{https://doi.org/#1}}
+\providecommand{\citep}{\cite}
+\providecommand{\citet}{\cite}
 
 $if(highlighting-macros)$
 $highlighting-macros$
@@ -77,8 +79,8 @@ $body$
 
 %% 参考文献
 $if(bibliography)$
-\bibliographystyle{templates/ipsj/ipsjsort}
-\bibliography{$for(bibliography)$$bibliography$$sep$,$endfor$}
+\bibliographystyle{ipsjsort}
+\bibliography{references}
 $endif$
 
 \end{document}

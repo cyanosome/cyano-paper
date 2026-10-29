@@ -71,3 +71,20 @@ def test_build_draft_latex(pandoc_tool: PandocTool):
         # Docker 停止時の Fail-Fast 通知検証
         assert res["success"] is False
         assert "Docker Desktop" in res["message"]
+
+
+def test_pdf_contains_references(pandoc_tool: PandocTool):
+    """生成された PDF 内に参考文献（bibエントリー）が記載されていることを検証"""
+    import pymupdf
+
+    pdf_path = pandoc_tool.dist_dir / "paper_draft.pdf"
+    if not pdf_path.exists():
+        pytest.skip("paper_draft.pdf が未生成のためスキップ")
+
+    doc = pymupdf.open(str(pdf_path))
+    full_text = "\n".join([page.get_text() for page in doc])
+
+    assert "参考文献" in full_text
+    # 少なくとも [1] や主要な引用キー・著者名が含まれること
+    assert "[1]" in full_text
+    assert "[2]" in full_text

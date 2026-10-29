@@ -66,6 +66,7 @@ case "$1" in
     pandoc "${SRC_FILES[@]}" \
       --from=markdown+east_asian_line_breaks+table_captions \
       --to=latex \
+      --natbib \
       --output="dist/paper_draft.tex" \
       --template="templates/ipsj_template.latex" \
       --filter=pandoc-crossref \
@@ -96,6 +97,7 @@ case "$1" in
     pandoc "${SAMPLE_FILES[@]}" \
       --from=markdown+east_asian_line_breaks+table_captions \
       --to=latex \
+      --natbib \
       --output="dist/sample_draft.tex" \
       --template="templates/ipsj_template.latex" \
       --filter=pandoc-crossref \

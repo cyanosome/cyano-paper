@@ -136,6 +136,7 @@ def build_intermediate_latex(target: str = "paper", workspace_root: Path | None 
         *[str(f) for f in files],
         "--from=markdown+east_asian_line_breaks+table_captions",
         "--to=latex",
+        "--natbib",
         f"--output={out_tex}",
         f"--template={template_path}",
         "--filter=pandoc-crossref",
@@ -200,7 +201,7 @@ def compile_latex_to_pdf(tex_path: Path, workspace_root: Path | None = None) -> 
                 text=True,
                 encoding="utf-8",
                 errors="replace",
-                timeout=3,
+                timeout=10,
             )
             if ping_res.returncode == 0:
                 docker_active = True
