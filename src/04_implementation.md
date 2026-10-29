@@ -3,7 +3,7 @@
 ## 全体システム構成とコンテナ基盤
 提案手法の検証に向け，対話型履修探索システム（Course Navigator）を実装した．Core i5-1235U，16 GB RAM 上に Docker Compose で基盤を構築した．構成を @fig:arch に，各層仕様を @tbl:tech に示す．
 
-![提案システムの全体アーキテクチャ](assets/system_architecture.png){#fig:arch}
+![提案システムの全体アーキテクチャ](assets/system_architecture.png){#fig:arch width=wide}
 
 Table: 提案システムの主要技術スタックとコンテナ構成 {#tbl:tech}
 

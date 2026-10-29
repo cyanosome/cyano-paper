@@ -17,7 +17,7 @@
 ## システムアーキテクチャ
 提案システムの全体アーキテクチャを @fig:sample_arch に示す．
 
-![提案システムの全体アーキテクチャ](assets/sample_arch.png){#fig:sample_arch}
+![提案システムの全体アーキテクチャ](assets/sample_arch.png){#fig:sample_arch width=wide}
 
 提案システムは，主に以下の3つの自律エージェントモジュールから構成される．
 
