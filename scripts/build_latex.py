@@ -84,6 +84,49 @@ def postprocess_latex_content(tex: str) -> str:
         re.DOTALL
     )
     tex = heading_pattern.sub(repl_heading, tex)
+
+    # 3. 図（Figure）の2段組最適化および用紙はみ出し防止
+    def repl_figure(m):
+        full = m.group(0)
+        # wide 属性、ラベル/ID、または横長大型図の検出
+        is_wide = bool(
+            re.search(r'\{[^\}]*width=[^\}]*wide[^\}]*\}', full, re.IGNORECASE) or
+            'wide' in full.lower() or
+            'fig:arch' in full or
+            'system_architecture' in full
+        )
+
+        img_match = re.search(r'\\includegraphics(?:\[(.*?)\])?\{([^}]+)\}', full)
+        if not img_match:
+            return full
+        existing_opts = img_match.group(1) or ''
+        img_path = img_match.group(2).strip()
+
+        cap_match = re.search(r'\\caption\{(.*?)\}(?:\\label\{([^}]+)\})?', full, re.DOTALL)
+        caption = cap_match.group(1).strip() if cap_match else ''
+        label = cap_match.group(2).strip() if (cap_match and cap_match.group(2)) else ''
+        label_str = f'\\label{{{label}}}' if label else ''
+
+        if is_wide:
+            return (
+                '\\begin{figure*}[t]\n'
+                '\\centering\n'
+                f'\\includegraphics[width=0.95\\textwidth,keepaspectratio]{{{img_path}}}\n'
+                f'\\caption{{{caption}}}{label_str}\n'
+                '\\end{figure*}'
+            )
+        else:
+            opt_str = 'width=0.95\\columnwidth,keepaspectratio' if not existing_opts else f'{existing_opts},keepaspectratio'
+            return (
+                '\\begin{figure}[tb]\n'
+                '\\centering\n'
+                f'\\includegraphics[{opt_str}]{{{img_path}}}\n'
+                f'\\caption{{{caption}}}{label_str}\n'
+                '\\end{figure}'
+            )
+
+    figure_pattern = re.compile(r'\\begin\{figure\}.*?\\end\{figure\}', re.DOTALL)
+    tex = figure_pattern.sub(repl_figure, tex)
     return tex
 
 

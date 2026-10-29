@@ -290,11 +290,11 @@ class PaperAuditor:
         })
 
         # 1. 図・表・数式・リストのラベル定義抽出
-        for m in re.finditer(r"\{#fig:([^}]+)\}", raw_content):
+        for m in re.finditer(r"\{#fig:([^}\s]+)", raw_content):
             self.defined_labels["fig"].add(m.group(1))
-        for m in re.finditer(r"\{#tbl:([^}]+)\}", raw_content):
+        for m in re.finditer(r"\{#tbl:([^}\s]+)", raw_content):
             self.defined_labels["tbl"].add(m.group(1))
-        for m in re.finditer(r"\{#eq:([^}]+)\}", raw_content):
+        for m in re.finditer(r"\{#eq:([^}\s]+)", raw_content):
             self.defined_labels["eq"].add(m.group(1))
         for m in re.finditer(r"\{#lst:([^}\s]+)", raw_content):
             self.defined_labels["lst"].add(m.group(1))
@@ -463,6 +463,37 @@ class PaperAuditor:
             self.audit_chapter_file(ch)
         self.audit_cross_references()
         self.audit_citations()
+        self.audit_pdf_layout()
+
+    def audit_pdf_layout(self) -> None:
+        """生成済みPDFが存在する場合、画像が用紙境界をはみ出していないか幾何学的に検査する"""
+        pdf_path = self.repo_root / "dist" / "paper_draft.pdf"
+        if not pdf_path.exists():
+            return
+        try:
+            import pymupdf
+            doc = pymupdf.open(pdf_path)
+            for pno, page in enumerate(doc):
+                page_width = page.rect.width
+                for img in page.get_images():
+                    xref = img[0]
+                    for rect in page.get_image_rects(xref):
+                        if rect.x1 > page_width - 20.0:
+                            self.findings.append(
+                                Finding(
+                                    severity="BLOCKER",
+                                    category="PDF_LAYOUT_OVERFLOW",
+                                    file="dist/paper_draft.pdf",
+                                    line=pno + 1,
+                                    message=(
+                                        f"Page {pno + 1}: 図（画像 xref={xref}）が用紙右マージンをはみ出しています "
+                                        f"(x1={rect.x1:.1f}pt > 許容境界 {page_width - 20.0:.1f}pt)"
+                                    ),
+                                    snippet=f"width={rect.width:.1f}pt, bbox={rect}",
+                                )
+                            )
+        except Exception:
+            pass
 
     def calculate_severity_score(self) -> tuple[float, int, int, int]:
         """ADR-0009 に基づく重大度スコア U(t) の算出

@@ -106,3 +106,25 @@ def test_pdf_no_duplicate_heading_numbers(pandoc_tool: PandocTool):
     matches = dup_pattern.findall(full_text)
     assert len(matches) == 0, f"章番号の重複が検出されました: {matches}"
 
+def test_pdf_figure_dimensions_within_page_bounds(pandoc_tool: PandocTool):
+    """生成された PDF 内のすべての画像が用紙幅・マージン内に収まっており、はみ出していないことを検証"""
+    import pymupdf
+
+    pdf_path = pandoc_tool.dist_dir / "paper_draft.pdf"
+    if not pdf_path.exists():
+        pytest.skip("paper_draft.pdf が未生成のためスキップ")
+
+    doc = pymupdf.open(str(pdf_path))
+    overflows = []
+    for pno, page in enumerate(doc):
+        page_width = page.rect.width
+        for img in page.get_images():
+            xref = img[0]
+            for rect in page.get_image_rects(xref):
+                # 用紙右端（マージン許容 25pt）を超過しているか検査
+                if rect.x1 > page_width - 25.0:
+                    overflows.append(
+                        f"Page {pno + 1}: img xref={xref}, rect={rect}, page_width={page_width}"
+                    )
+
+    assert len(overflows) == 0, f"画像が用紙境界をはみ出しています: {overflows}"
