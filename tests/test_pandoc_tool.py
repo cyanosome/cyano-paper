@@ -88,3 +88,21 @@ def test_pdf_contains_references(pandoc_tool: PandocTool):
     # 少なくとも [1] や主要な引用キー・著者名が含まれること
     assert "[1]" in full_text
     assert "[2]" in full_text
+
+def test_pdf_no_duplicate_heading_numbers(pandoc_tool: PandocTool):
+    """生成された PDF 内に見出し番号の重複（例: 1.1 1.1）が存在しないことを検証"""
+    import pymupdf
+    import re
+
+    pdf_path = pandoc_tool.dist_dir / "paper_draft.pdf"
+    if not pdf_path.exists():
+        pytest.skip("paper_draft.pdf が未生成のためスキップ")
+
+    doc = pymupdf.open(str(pdf_path))
+    full_text = "\n".join([page.get_text() for page in doc])
+
+    # "1.1 1.1" や "6.2 6.2" や "5.4.1 5.4.1" などの連続重複パターンを検知
+    dup_pattern = re.compile(r'(\b\d+(\.\d+)+\b)\s+\1\b')
+    matches = dup_pattern.findall(full_text)
+    assert len(matches) == 0, f"章番号の重複が検出されました: {matches}"
+
