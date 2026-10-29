@@ -1,6 +1,6 @@
 # 実装
 
-## 4.1 開発環境および要素技術
+## 開発環境および要素技術
 提案手法の有効性を検証するため，プロトタイプシステムを実装した．採用した主な開発環境および構成技術を @tbl:sample_tech に示す．
 
 Table: プロトタイプシステムの要素技術構成 {#tbl:sample_tech}
@@ -13,7 +13,7 @@ Table: プロトタイプシステムの要素技術構成 {#tbl:sample_tech}
 | 推論バックエンド | Gemini 1.5 Pro / GPT-4o | シラバス解析・自然言語制約抽出・セマンティック照合 |
 | 論文自動生成 | Pandoc 3.1 + pandoc-crossref | 学会提出用Word形式（.docx）の再現可能な自動コンパイル |
 
-## 4.2 協調探索アルゴリズムの実装
+## 協調探索アルゴリズムの実装
 提案システムにおけるエージェント間の協調探索フローを @lst:algo_search に示す．
 
 ```python {#lst:algo_search caption="マルチエージェント協調探索アルゴリズムの疑似コード"}
@@ -50,7 +50,7 @@ async def cooperative_course_search(user_profile, course_graph, max_depth=5):
     return ranked_paths[0] if ranked_paths else None
 ```
 
-## 4.3 実装上の最適化
+## 実装上の最適化
 エージェント間通信および外部LLM API呼び出しのレイテンシを最小化するため，以下の2点の実装上の工夫を施した．
 
 1. **前提条件抽出キャッシュ（LRU Cache）：**

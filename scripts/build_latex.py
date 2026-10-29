@@ -70,6 +70,20 @@ def postprocess_latex_content(tex: str) -> str:
     # 1. longtable を 2段組用 table* に変換
     pattern = re.compile(r'\\begin\{longtable\}\[\]\{@\{.*?\\end\{longtable\}', re.DOTALL)
     tex = pattern.sub(repl_table, tex)
+
+    # 2. セクション見出しの先頭に手動採番が残存している場合の防衛的除去
+    def repl_heading(m):
+        cmd = m.group(1)       # section, subsection, subsubsection, paragraph
+        content = m.group(2)   # タイトル文字列（改行を含む可能性あり）
+        # 先頭の "1.1 ", "1.1\n", "5.4.1\n" 等の採番パターンを除去 (直後の2-Phase等は維持)
+        cleaned = re.sub(r'^\s*\d+(\.\d+)*\s+', '', content)
+        return f'\\{cmd}{{{cleaned}}}'
+
+    heading_pattern = re.compile(
+        r'\\(section|subsection|subsubsection|paragraph)\{(.*?)\}',
+        re.DOTALL
+    )
+    tex = heading_pattern.sub(repl_heading, tex)
     return tex
 
 
