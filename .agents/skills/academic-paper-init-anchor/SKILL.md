@@ -1,3 +1,9 @@
+---
+name: academic-paper-init-anchor
+description: >-
+  研究構想メモや企画書から、論文全体の論理的単一真実源（SSOT）となる「不変コアアンカー（anchor.json）」を対話的・決定論的に構築・検証・確定する際に使用する。
+---
+
 # academic-paper-init-anchor スキル定義書
 
 ## 概要

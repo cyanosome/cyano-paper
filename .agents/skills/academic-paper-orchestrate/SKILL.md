@@ -1,3 +1,9 @@
+---
+name: academic-paper-orchestrate
+description: >-
+  自律収束ループ（T_max=3）の進行監視、重大度欠陥スコア U(t) 判定、異常検知（停滞・振動・悪化）、および Area Chair 強制裁定（Scope Calibration）を発動・統括する際に使用する。
+---
+
 # academic-paper-orchestrate スキル定義書
 
 ## 概要

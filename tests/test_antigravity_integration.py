@@ -91,10 +91,24 @@ def test_agent_skills_placement(repo_root: Path) -> None:
         "academic-paper-phase",
     ]
 
+    import yaml
     for sk in expected_skills:
         skill_file = skills_dir / sk / "SKILL.md"
         assert skill_file.exists(), f"スキルファイルが存在しません: {skill_file}"
-        assert len(skill_file.read_text(encoding="utf-8")) > 100
+        content = skill_file.read_text(encoding="utf-8")
+        assert len(content) > 100
+
+        # YAML Frontmatter 検証
+        assert content.startswith("---"), f"{skill_file.name} に YAML frontmatter の開始 (---) がありません"
+        parts = content.split("---", 2)
+        assert len(parts) >= 3, f"{skill_file.name} に YAML frontmatter の終了 (---) がありません"
+        frontmatter_yaml = parts[1].strip()
+        data = yaml.safe_load(frontmatter_yaml)
+        assert isinstance(data, dict), f"{skill_file.name} の frontmatter が辞書形式ではありません"
+        assert "name" in data, f"{skill_file.name} の frontmatter に 'name' がありません"
+        assert data["name"] == sk, f"{skill_file.name} の name ('{data.get('name')}') がフォルダ名 ('{sk}') と一致しません"
+        assert "description" in data, f"{skill_file.name} の frontmatter に 'description' がありません"
+        assert len(data["description"].strip()) > 10, f"{skill_file.name} の description が短すぎます"
 
 
 def test_infra_health_check() -> None:

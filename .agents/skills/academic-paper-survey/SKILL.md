@@ -1,3 +1,9 @@
+---
+name: academic-paper-survey
+description: >-
+  bib/references.bib のみを用いた決定論的文献検索、4軸差分マトリクス抽出、および引用ハルシネーション0%の第2章（関連研究）を完全読取専用で作成・検証する際に使用する。
+---
+
 # academic-paper-survey スキル定義書
 
 ## 概要
