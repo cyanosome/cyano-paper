@@ -42,6 +42,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     texlive-lang-japanese \
     texlive-latex-recommended \
     texlive-latex-extra \
+    texlive-fonts-recommended \
     latexmk \
     python3 \
     python3-pip \
