@@ -188,6 +188,11 @@ def build_intermediate_latex(target: str = "paper", workspace_root: Path | None 
             "Docker Desktop を起動してコンテナビルドを実行するか、pandoc をインストールしてください。"
         )
 
+    has_crossref = (
+        shutil.which("pandoc-crossref", path=env.get("PATH", "")) is not None
+        or shutil.which("pandoc-crossref") is not None
+    )
+
     cmd = [
         str(pandoc_bin),
         *[str(f) for f in files],
@@ -196,10 +201,15 @@ def build_intermediate_latex(target: str = "paper", workspace_root: Path | None 
         "--natbib",
         f"--output={out_tex}",
         f"--template={template_path}",
-        "--filter=pandoc-crossref",
-        f"-McrossrefYaml={crossref_config}",
-        f"--bibliography={bib_file}",
     ]
+    if has_crossref:
+        cmd.extend([
+            "--filter=pandoc-crossref",
+            f"-McrossrefYaml={crossref_config}",
+        ])
+    else:
+        print("[build_latex] [WARN] Host pandoc-crossref not found in PATH; running pandoc without filter for intermediate LaTeX generation.")
+    cmd.append(f"--bibliography={bib_file}")
 
     print(f"[build_latex] Generating intermediate LaTeX ({target}): {out_tex.name} ...")
     result = subprocess.run(

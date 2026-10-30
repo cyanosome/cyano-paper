@@ -69,6 +69,7 @@ class ConvergenceOrchestrator:
         telemetry_path: Optional[Path] = None,
         auto_commit: Optional[bool] = None,
         db_path: Optional[Path] = None,
+        phase: Optional[str] = None,
     ):
         self.workspace_root = workspace_root
         self.target_dir = target_dir
@@ -81,6 +82,7 @@ class ConvergenceOrchestrator:
         self.telemetry_path = telemetry_path or (workspace_root / "dist" / "iteration_history.json")
         self.auto_commit = auto_commit
         self.db_path = db_path
+        self.phase = phase or "ideation"
 
         self.current_iteration = 0
         self.state = OrchestratorState.INITIALIZED
@@ -156,6 +158,7 @@ class ConvergenceOrchestrator:
             repo_root=self.workspace_root,
             target_dir=rel_target,
             anchor_file=rel_anchor,
+            phase=self.phase,
         )
         auditor.run_audit()
 

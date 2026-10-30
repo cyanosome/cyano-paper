@@ -7,6 +7,8 @@
 
 from __future__ import annotations
 
+import yaml
+
 import os
 import re
 import subprocess
@@ -23,6 +25,36 @@ class PandocTool(BaseTool):
     def __init__(self, workspace_root: Path | None = None) -> None:
         self.workspace_root = workspace_root or Path.cwd()
         self.dist_dir = self.workspace_root / "dist"
+        self.config_path = self.workspace_root / "config" / "target_conf.yaml"
+
+    def _get_writing_phase(self) -> str:
+        if self.config_path.exists():
+            try:
+                with open(self.config_path, encoding="utf-8") as f:
+                    data = yaml.safe_load(f)
+                if data and isinstance(data, dict):
+                    return data.get("format_constraints", {}).get("writing_phase", "ideation").lower().strip()
+            except Exception:
+                pass
+        return "ideation"
+
+    def _set_writing_phase(self, phase: str) -> bool:
+        phase = phase.lower().strip()
+        if phase not in ["ideation", "strict"]:
+            raise ValueError(f"無効なフェーズ名です: {phase} (ideation または strict を指定してください)")
+        if self.config_path.exists():
+            try:
+                with open(self.config_path, encoding="utf-8") as f:
+                    data = yaml.safe_load(f) or {}
+                if "format_constraints" not in data or not isinstance(data["format_constraints"], dict):
+                    data["format_constraints"] = {}
+                data["format_constraints"]["writing_phase"] = phase
+                with open(self.config_path, "w", encoding="utf-8") as f:
+                    yaml.safe_dump(data, f, allow_unicode=True, sort_keys=False)
+                return True
+            except Exception:
+                pass
+        return False
 
     @property
     def name(self) -> str:
@@ -99,10 +131,12 @@ class PandocTool(BaseTool):
             name="pandoc_check_page_budget",
             description=(
                 "原稿ディレクトリ (デフォルト: 'sample_src') の純粋文字数および図・表・数式点数を集計し、"
-                "情報処理学会 6ページ制限に対するバジェット健全度 (適正 / 不足 / 超過) を幾何学モデルに基づき算出する。"
+                "情報処理学会 6ページ制限に対するバジェット健全度を算出する。"
+                "phase 引数に 'ideation' (アイデア発散フェーズ) または 'strict' (厳格バジェットフェーズ) を指定可能。"
             ),
         )
-        def check_page_budget(target_dir: str = "sample_src") -> Dict[str, Any]:
+        def check_page_budget(target_dir: str = "sample_src", phase: Optional[str] = None) -> Dict[str, Any]:
+            current_phase = (phase or self._get_writing_phase()).lower().strip()
             src_path = self.workspace_root / target_dir
             if not src_path.exists():
                 return {
@@ -188,15 +222,30 @@ class PandocTool(BaseTool):
             est_pages = round(total_physical_lines / 94.0, 2)
             page_limit = 6.0
 
+            is_ideation = current_phase == "ideation"
             if est_pages > page_limit:
                 status = "超過 (OVER_BUDGET)"
+                phase_status = "発散記述中 (IDEATION_DRAFT)" if is_ideation else "超過 (OVER_BUDGET)"
             elif est_pages < 4.8:
                 status = "不足 (UNDER_BUDGET)"
+                phase_status = "アイデア構築中 (IDEATION_IN_PROGRESS)" if is_ideation else "不足 (UNDER_BUDGET)"
             else:
                 status = "適正 (ON_TRACK)"
+                phase_status = "適正 (ON_TRACK)"
+
+            if is_ideation:
+                msg = (
+                    f"[Ideation Phase: アイデア優先] 推定 {est_pages} ページ / 目安 {page_limit} ページ "
+                    f"(物理行数 {round(total_physical_lines, 1)}/564行) - バジェット超過による減点は無効化されています。アイデアの充実・具体化を継続してください。"
+                )
+            else:
+                msg = f"推定 {est_pages} ページ / 上限 {page_limit} ページ (物理行数 {round(total_physical_lines, 1)}/564行) - 判定: {status}"
 
             return {
                 "success": True,
+                "phase": current_phase,
+                "phase_status": phase_status,
+                "is_strictly_enforced": not is_ideation,
                 "target_dir": target_dir,
                 "total_chars": total_chars,
                 "total_lines": total_lines,
@@ -211,8 +260,44 @@ class PandocTool(BaseTool):
                 "page_limit": page_limit,
                 "status": status,
                 "chapters": chapter_stats,
-                "message": f"推定 {est_pages} ページ / 上限 {page_limit} ページ (物理行数 {round(total_physical_lines, 1)}/564行) - 判定: {status}",
+                "message": msg,
             }
+
+        @server.tool(
+            name="pandoc_get_writing_phase",
+            description="現在の論文執筆フェーズ ('ideation' または 'strict') を取得する。",
+        )
+        def get_writing_phase() -> Dict[str, Any]:
+            phase = self._get_writing_phase()
+            return {
+                "success": True,
+                "phase": phase,
+                "is_ideation": phase == "ideation",
+                "description": (
+                    "アイデア発散フェーズ (文字数制限なし・減点対象外)"
+                    if phase == "ideation"
+                    else "文字数厳格判定フェーズ (6ページ制限・バジェット厳格収束)"
+                ),
+            }
+
+        @server.tool(
+            name="pandoc_set_writing_phase",
+            description="論文執筆フェーズを切り替える (phase: 'ideation' または 'strict')。",
+        )
+        def set_writing_phase(phase: str) -> Dict[str, Any]:
+            try:
+                ok = self._set_writing_phase(phase)
+                current = self._get_writing_phase()
+                return {
+                    "success": ok,
+                    "phase": current,
+                    "message": f"執筆フェーズを '{current}' に更新しました。",
+                }
+            except Exception as e:
+                return {
+                    "success": False,
+                    "error": str(e),
+                }
 
         @server.tool(
             name="pandoc_build_draft",

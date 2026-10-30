@@ -13,6 +13,7 @@ Peer Reviewer による監査スコアと編集履歴を監視し、改善が順
 - **採択判定 (ACCEPTED)**:
   $$N_{\text{BLOCKER}} = 0 \quad \land \quad N_{\text{MAJOR}} = 0 \quad \land \quad U(t) \le 1.5$$
   （残存欠陥スコア $U(t) = 10 \cdot N_{\text{BLOCKER}} + 3 \cdot N_{\text{MAJOR}} + 0.5 \cdot N_{\text{MINOR}}$）
+  ※ `ideation` フェーズにおいては文字数超過は INFO として扱われるため MAJOR 欠陥とならず、論理整合性と学術表現の充足により早期収束が可能です。一方 `strict` フェーズでは文字数超過が MAJOR 欠陥となるため、規定内への圧縮が完了するまで採択されません。
   条件が満たされた場合、ただちに `ACCEPTED` ステートへ遷移し、最終 Word 組版（`build_paper_word`）へ進む。
 
 ### 2. 異常検知プロトコル (Anomaly Detection)

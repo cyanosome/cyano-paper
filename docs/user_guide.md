@@ -259,6 +259,49 @@ uv run python scripts/init_experiments_db.py
 
 ---
 
+## 執筆フェーズ制御 (Writing Phase: Ideation vs. Strict)
+
+本システムでは、執筆段階に応じて文字数制限の判定基準を切り替える**「フェーズ制御」**を導入しています。
+
+### 1. 2つのフェーズの役割
+- **`ideation` (アイデア発散フェーズ / デフォルト)**:
+  - 論文の初期〜中期ドラフト作成時。
+  - アイデアの具体化、数理形式化、実験考察の肉付けを最優先とし、文字数・ページ予算を超過しても **`INFO`（減点なし）** として扱います。
+  - バジェット超過による採択ブロック（`MAJOR`判定）が発生しないため、エージェントは文章を無理に削ることなく論理整合性の改善に専念できます。
+- **`strict` (厳格文字数制限フェーズ)**:
+  - 投稿直前の最終調整・提出準備時。
+  - 文字数上限（規定の最大文字数・ページ数）の超過を **`MAJOR` 欠陥（採択ゲート阻止対象）** として厳格に判定します。
+  - エージェントおよび研究者は、贅肉表現の徹底的な削ぎ落としや要約を行い、規定フォーマット内に収めます。
+
+### 2. フェーズの設定と切り替え方法
+
+#### (A) 設定ファイルによる恒久指定 (SSOT)
+`config/target_conf.yaml` の `format_constraints.writing_phase` にて指定します（デフォルトは `ideation`）：
+```yaml
+format_constraints:
+  writing_phase: "ideation"  # または "strict"
+```
+
+#### (B) CLI実行時の動的切り替え
+監査スクリプトおよびオーケストレーター実行時に `--phase` 引数を渡すことで、設定ファイルの設定を一時的にオーバーライドできます：
+```bash
+# 発散フェーズ（文字数警告のみ、減点なし）
+uv run python scripts/audit_paper.py --phase ideation
+uv run python -m orchestrator.cli --phase ideation --agent-mode
+
+# 提出直前フェーズ（文字数超過を MAJOR 欠陥として厳格判定）
+uv run python scripts/audit_paper.py --phase strict
+uv run python -m orchestrator.cli --phase strict --agent-mode
+```
+
+#### (C) MCPツールによるエージェントからの動的切り替え
+AIエージェント群は以下の FastMCP ツールを通じて現在のフェーズを取得・変更できます：
+- `pandoc_get_writing_phase`: 現在の執筆フェーズ（`ideation` または `strict`）を確認。
+- `pandoc_set_writing_phase(phase="strict")`: フェーズを動的に切り替え。
+- `pandoc_check_page_budget(file_path=...)`: フェーズに応じたバジェット判定結果を取得。
+
+---
+
 ## Step 5: 査読監査・三角論理突合・自律収束ループ（T_max=3）
 
 全章の下書きが揃ったら、査読エージェント（Peer Reviewer）による多面監査と、オーケストレーターによる自律収束ループ（ADR-0009）を実行します。
