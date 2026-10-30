@@ -18,6 +18,9 @@ roles:
       - "bibtex_validate_citations_in_text"
       - "bibtex_list_citations"
       - "anchor_validate_draft"
+      - "novelty_search_candidates"
+      - "novelty_assess_threats"
+      - "novelty_generate_triage_report"
       - "system_info"
     denied_tools:
       - "apply_patch"
@@ -73,6 +76,9 @@ roles:
       - "anchor_commit_immutable"
       - "anchor_generate_scaffold"
       - "anchor_extract_from_proposal"
+      - "novelty_search_candidates"
+      - "novelty_assess_threats"
+      - "novelty_generate_triage_report"
     allowed_write_paths:
       - "sample_src/0[1-6]_*.md"
       - "dist/**"
@@ -106,6 +112,8 @@ roles:
       - "pandoc_check_page_budget"
       - "pandoc_inspect_draft"
       - "anchor_validate_draft"
+      - "novelty_assess_threats"
+      - "novelty_generate_triage_report"
       - "system_info"
     denied_tools:
       - "apply_patch"
@@ -117,6 +125,7 @@ roles:
       - "anchor_commit_immutable"
       - "anchor_generate_scaffold"
       - "anchor_extract_from_proposal"
+      - "novelty_search_candidates"
     allowed_write_paths:
       - "reviews/**"
       - "dist/**"
@@ -160,6 +169,9 @@ roles:
       - "anchor_generate_scaffold"
       - "anchor_extract_from_proposal"
       - "anchor_commit_immutable"
+      - "novelty_search_candidates"
+      - "novelty_assess_threats"
+      - "novelty_generate_triage_report"
       - "system_info"
     denied_tools: []
     allowed_write_paths:

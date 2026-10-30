@@ -62,6 +62,9 @@ TOOL_ALIASES: Dict[str, Set[str]] = {
     "anchor_generate_scaffold": {"anchor_generate_scaffold"},
     "anchor_extract_from_proposal": {"anchor_extract_from_proposal"},
     "anchor_commit_immutable": {"anchor_commit_immutable"},
+    "novelty_search_candidates": {"novelty_search_candidates"},
+    "novelty_assess_threats": {"novelty_assess_threats"},
+    "novelty_generate_triage_report": {"novelty_generate_triage_report"},
     "system_info": {"system_info"},
 }
 

@@ -57,6 +57,7 @@ def test_tool_registry():
     assert "pandoc_tool" in registry.tools
     assert "patch_tool" in registry.tools
     assert "anchor_tool" in registry.tools
+    assert "novelty_tool" in registry.tools
 
     initial_count = len(registry.tools)
     mock = MockTool()
