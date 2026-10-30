@@ -51,17 +51,17 @@ $if(affiliations)$
 $for(affiliations)$
 \affiliate{$it.id$}{$it.name$}
 $endfor$
-$else$
-\affiliate{INST}{情報処理学会\\ Information Processing Society of Japan}
+$elseif(affiliation)$
+\affiliate{INST}{$affiliation$}
 $endif$
 
 $if(authors)$
 $for(authors)$
-\author{$it.name$}{$if(it.ename)$$it.ename$$endif$}{$if(it.affil)$$it.affil$$else$INST$endif$}$if(it.email)$[$it.email$]$endif$
+\author{$it.name$}{$if(it.ename)$$it.ename$$endif$}{$if(it.affil)$$it.affil$$elseif(affiliations)$INST$elseif(affiliation)$INST$endif$}$if(it.email)$[$it.email$]$endif$
 $endfor$
 $else$
 $for(author)$
-\author{$author.name$}{$if(author.ename)$$author.ename$$endif$}{$if(author.affil)$$author.affil$$else$INST$endif$}$if(author.email)$[$author.email$]$endif$
+\author{$author.name$}{$if(author.ename)$$author.ename$$endif$}{$if(author.affil)$$author.affil$$elseif(affiliations)$INST$elseif(affiliation)$INST$endif$}$if(author.email)$[$author.email$]$endif$
 $endfor$
 $endif$
 
