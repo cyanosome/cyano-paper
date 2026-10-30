@@ -1,7 +1,7 @@
 {
   "mcpServers": {
     "rcn-mcp-hub": {
-      "url": "http://localhost/mcp/sse"
+      "url": "http://localhost/mcp"
     }
   }
 }

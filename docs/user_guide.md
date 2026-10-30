@@ -91,15 +91,42 @@ flowchart TD
 
 執筆セッションを開始する前に、Docker環境およびPython仮想環境を起動します。
 
-### 1. FastMCP サーバーおよび Traefik ゲートウェイの起動
-本システムの中核ツール群は Docker コンテナ内で常駐稼働し、Traefik リバースプロキシ経由（ポート 80）で SSE/HTTP ストリーミング通信を行います。
+### 1. FastMCP サーバーおよび Traefik ゲートウェイの起動 (SSOT)
+本システムの中核ツール群は Docker Compose インフラ内で常駐稼働し、Traefik リバースプロキシ経由（ポート 80）で Streamable HTTP 通信（`http://localhost/mcp`）を行います。
 
 ```bash
-# プロジェクトルートで Docker コンテナをバックグラウンド起動
+# 1. ネットワークおよび Traefik ゲートウェイの起動
+docker compose -f proxy/compose.yaml up -d
+
+# 2. FastMCP Hub サーバーの起動
 docker compose up -d
 
-# 死活監視エンドポイントの確認 (HTTP 200 OK が返ることを確認)
-curl -i http://localhost/mcp/health
+# 3. インフラ稼働状態の自動検査 (Fail-Fast ガイダンス付き)
+uv run python scripts/check_infra.py
+```
+
+> **正常応答例:**
+> ```
+> ========================================================================
+>   cyano-paper: Docker Compose インフラ状態検査 (SSOT)
+> ========================================================================
+> [OK] Docker デーモン: 稼働中
+>   - traefik コンテナステータス: running
+>   - cyano_mcp_hub コンテナステータス: running
+> [OK] FastMCP Hub (http://localhost/mcp/health): 正常応答 (HTTP 200 OK)
+> ========================================================================
+> ```
+
+### 2. Antigravity IDE 統合環境の起動
+Antigravity IDE は、プロジェクトルートの `.agents/` ディレクトリを自動走査し、以下のコンポーネントを即座にマウントします：
+- **MCP サーバー (`.agents/mcp_config.json`)**: Traefik ゲートウェイ (`http://localhost/mcp`) 経由で FastMCP ツール群を IDE に直接注入。
+- **常時適用ルール (`AGENTS.md` / `GEMINI.md`)**: 学術文体規則、本番原稿保護、Docker 起動必須ルールを全エージェントに常時強制。
+- **専門サブエージェント (`.agents/subagents.json`)**: Lead Architect (Area Chair)、Section Drafter、Peer Reviewer、Survey Specialist の4大エージェント仕様。
+- **専門スキル群 (`.agents/skills/`)**: 収束制御、章執筆、査読監査、文献調査、フェーズ切り替えの各ワークフロー。
+
+```bash
+# サブエージェント仕様の検証と最新定義のエクスポート
+uv run python scripts/setup_subagents.py --verify --export
 ```
 
 > **正常応答例:**
