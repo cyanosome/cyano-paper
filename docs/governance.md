@@ -97,3 +97,4 @@
 - [ ] `scripts/legacy/build.ps1` または GitHub Actions CI でエラーなくビルドが通り、`dist/paper_draft.docx` が生成されるか
 - [ ] 生成されたWordファイルを開き、**ページ数が6ページ以内** に収まっているか
 - [ ] 図表番号や文献参照に `???` や `[?]` の未解決参照マークが存在しないか
+- [ ] 提出用PDF（`dist/paper_draft.pdf`）の1ページ目最下部コピーライト表示（年度等）の確認・更新
