@@ -54,6 +54,10 @@ def create_mcp_server(
             }
         )
 
+    @server.custom_route("/mcp/health", methods=["GET"])
+    def mcp_health_check(request: Request) -> JSONResponse:
+        return health_check(request)
+
     return server, registry
 
 
@@ -62,6 +66,8 @@ def get_starlette_app(settings: MCPServerSettings | None = None) -> Starlette:
     if settings is None:
         settings = MCPServerSettings.load()
     server, _ = create_mcp_server(settings)
+    if settings.transport == "streamable-http":
+        return server.streamable_http_app()
     return server.sse_app()
 
 

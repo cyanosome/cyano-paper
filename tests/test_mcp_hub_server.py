@@ -31,21 +31,21 @@ class MockTool(BaseTool):
 
 def test_server_settings(monkeypatch: pytest.MonkeyPatch):
     """MCPServerSettings のデフォルト値および環境変数上書きの検証"""
-    # 1. デフォルト値の確認
+    # 1. デフォルト値の確認 (Antigravity 仕様に準拠し streamable-http)
     settings = MCPServerSettings()
     assert settings.server_name == "rcn-mcp-hub"
     assert settings.port == 8000
-    assert settings.transport == "sse"
+    assert settings.transport == "streamable-http"
 
     # 2. 環境変数上書きの確認
     monkeypatch.setenv("MCP_PORT", "9090")
     monkeypatch.setenv("MCP_SERVER_NAME", "custom-hub")
-    monkeypatch.setenv("MCP_TRANSPORT", "streamable-http")
+    monkeypatch.setenv("MCP_TRANSPORT", "sse")
 
     custom_settings = MCPServerSettings()
     assert custom_settings.port == 9090
     assert custom_settings.server_name == "custom-hub"
-    assert custom_settings.transport == "streamable-http"
+    assert custom_settings.transport == "sse"
 
 
 def test_tool_registry():
@@ -92,19 +92,35 @@ def test_health_endpoint_response():
     import json
     from starlette.requests import Request
 
-    settings = MCPServerSettings(server_name="health-test-hub")
-    server, _ = create_mcp_server(settings)
-    app = server.sse_app()
-    health_route = next(r for r in app.routes if getattr(r, "path", None) == "/health")
-    assert health_route is not None
+    # 1. SSE トランスポートでのヘルスチェック
+    settings_sse = MCPServerSettings(server_name="health-test-hub", transport="sse")
+    server_sse, _ = create_mcp_server(settings_sse)
+    app_sse = server_sse.sse_app()
+    health_route_sse = next(r for r in app_sse.routes if getattr(r, "path", None) == "/health")
+    assert health_route_sse is not None
 
     scope = {"type": "http", "method": "GET", "path": "/health", "headers": []}
     req = Request(scope)
-    response = health_route.endpoint(req)
+    response_sse = health_route_sse.endpoint(req)
 
-    assert response.status_code == 200
-    data = json.loads(response.body.decode("utf-8"))
-    assert data["status"] == "ok"
-    assert data["server"] == "health-test-hub"
-    assert data["transport"] == "sse"
-    assert data["tools_count"] >= 1
+    assert response_sse.status_code == 200
+    data_sse = json.loads(response_sse.body.decode("utf-8"))
+    assert data_sse["status"] == "ok"
+    assert data_sse["server"] == "health-test-hub"
+    assert data_sse["transport"] == "sse"
+    assert data_sse["tools_count"] >= 1
+
+    # 2. Streamable HTTP トランスポートでのヘルスチェック
+    settings_http = MCPServerSettings(server_name="health-test-http", transport="streamable-http")
+    server_http, _ = create_mcp_server(settings_http)
+    app_http = server_http.streamable_http_app()
+    health_route_http = next(r for r in app_http.routes if getattr(r, "path", None) == "/health")
+    assert health_route_http is not None
+
+    response_http = health_route_http.endpoint(req)
+    assert response_http.status_code == 200
+    data_http = json.loads(response_http.body.decode("utf-8"))
+    assert data_http["status"] == "ok"
+    assert data_http["server"] == "health-test-http"
+    assert data_http["transport"] == "streamable-http"
+    assert data_http["tools_count"] >= 1

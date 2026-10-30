@@ -1,0 +1,11 @@
+{
+  "name": "cyano-paper",
+  "displayName": "cyano-paper Academic Writing Engine",
+  "description": "Multi-agent autonomous academic paper writing and convergence system for IPSJ/IEICE conferences with Traefik FastMCP tools.",
+  "version": "1.0.0",
+  "suggestedPrompts": [
+    "Run audit_paper.py to check draft page budget and defects",
+    "Review draft logic alignment between Abstract and Chapter 5/6",
+    "Switch writing phase to strict and generate camera-ready draft"
+  ]
+}

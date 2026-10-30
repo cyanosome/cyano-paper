@@ -18,6 +18,7 @@ services:
     environment:
       - MCP_HOST=0.0.0.0
       - MCP_PORT=8000
+      - MCP_TRANSPORT=streamable-http
       - MCP_LOG_LEVEL=INFO
       - MCP_WORKSPACE_ROOT=/workspace
     volumes:
@@ -31,11 +32,9 @@ services:
     labels:
       - "traefik.enable=true"
       - "traefik.docker.network=rcn-edge-net"
-      # パスベースルーティング (/mcp/...)
+      # パスベースルーティング (/mcp)
       - "traefik.http.routers.mcp-hub-path.rule=PathPrefix(`/mcp`)"
       - "traefik.http.routers.mcp-hub-path.entrypoints=web"
-      - "traefik.http.middlewares.mcp-strip.stripprefix.prefixes=/mcp"
-      - "traefik.http.routers.mcp-hub-path.middlewares=mcp-strip"
       - "traefik.http.routers.mcp-hub-path.service=mcp-hub-service"
       # ホストベースルーティング (mcp.app.localhost)
       - "traefik.http.routers.mcp-hub-host.rule=Host(`mcp.${DOMAIN:-app.localhost}`)"
