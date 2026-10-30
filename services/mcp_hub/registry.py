@@ -14,6 +14,7 @@ from services.mcp_hub.tools.metrics_tool import MetricsTool
 from services.mcp_hub.tools.pandoc_tool import PandocTool
 from services.mcp_hub.tools.patch_tool import PatchTool
 from services.mcp_hub.tools.anchor_tool import AnchorTool
+from services.mcp_hub.tools.novelty_tool import NoveltyTool
 
 logger = logging.getLogger("mcp_hub.registry")
 
@@ -59,6 +60,9 @@ class ToolRegistry:
         # 3. ADR-0011 不変コアアンカー自律生成・検証ツールの登録
         self.register_tool(AnchorTool(self.workspace_root))
 
+        # 4. 学術文献メタ検証・客観的読書トリアージツールの登録
+        self.register_tool(NoveltyTool(self.workspace_root))
+
     def register_tool(self, tool: BaseTool) -> None:
         """ツールインスタンスをレジストリに登録"""
         if tool.name in self._tools:
@@ -72,8 +76,9 @@ class ToolRegistry:
         for tool in self._tools.values():
             tool.register(server)
             count += 1
+        logger.info(f"合計 {count} 個のプラグインツールが MCPServer に登録されました。")
         return count
 
     @property
     def tools(self) -> Dict[str, BaseTool]:
-        return dict(self._tools)
+        return self._tools
