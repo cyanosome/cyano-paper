@@ -147,3 +147,32 @@ def test_mcp_registration(temp_workspace: Path):
     assert "novelty_search_candidates" in tools
     assert "novelty_assess_threats" in tools
     assert "novelty_generate_triage_report" in tools
+
+
+def test_circuit_breaker_and_provider_stats(temp_workspace: Path, monkeypatch):
+    """S2 429 レート制限検知、Circuit Breaker、および統計情報の検証"""
+    tool = NoveltyTool(workspace_root=temp_workspace)
+    assert tool.get_total_cached_count() == 0
+
+    # 429 発生をシミュレート
+    import urllib.error
+    def mock_urlopen_429(*args, **kwargs):
+        raise urllib.error.HTTPError("http://example.com", 429, "Too Many Requests", {}, None)
+
+    monkeypatch.setattr("urllib.request.urlopen", mock_urlopen_429)
+
+    papers, status = tool.fetch_semantic_scholar("test query")
+    assert status == "rate_limited_429"
+    assert papers == []
+    assert tool.s2_rate_limited is True
+
+    # 2回目の呼び出しで Circuit Breaker により通信せず即座にスキップされること
+    papers2, status2 = tool.fetch_semantic_scholar("another query")
+    assert status2 == "rate_limited_skipped"
+    assert papers2 == []
+
+    # search_and_cache のプロバイダ統計情報検証
+    res = tool.search_and_cache("test query", providers=["semantic_scholar"])
+    assert res["provider_stats"]["semantic_scholar"]["status"] == "rate_limited_skipped"
+    assert res["cached_total"] == 0
+

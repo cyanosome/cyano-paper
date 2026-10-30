@@ -55,7 +55,19 @@ def run_audit(
         for q in queries:
             print(f"  - 検索クエリ: '{q}'")
             res = tool.search_and_cache(query=q, limit=limit_per_query)
-            print(f"    -> 取得件数: {res['fetched_count']} 件 (累計キャッシュ: {res['cached_total']} 件)")
+            stats = res.get("provider_stats", {})
+            for prov, info in stats.items():
+                st = info.get("status", "unknown")
+                cnt = info.get("count", 0)
+                if st == "ok":
+                    print(f"    [{prov:16}] 取得成功: {cnt} 件")
+                elif st == "rate_limited_429":
+                    print(f"    [{prov:16}] スキップ: HTTP 429 レート制限 (S2_API_KEY未設定のためフォールバック)")
+                elif st == "rate_limited_skipped":
+                    print(f"    [{prov:16}] スキップ: 前回のレート制限のためスキップ")
+                else:
+                    print(f"    [{prov:16}] ステータス: {st} ({cnt} 件)")
+            print(f"    -> 今回保存: {res.get('new_saved', res['fetched_count'])} 件 | SQLite 累計ユニーク文献数: {res['cached_total']} 件\n")
             total_new += res["fetched_count"]
     else:
         print("\n[1/3] --no-fetch が指定されたため、既存ローカルキャッシュを使用します。")
