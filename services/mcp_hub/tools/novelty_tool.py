@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import json
 import logging
+import os
 import re
 import sqlite3
 import sys
@@ -36,6 +37,7 @@ class NoveltyTool(BaseTool):
     def __init__(self, workspace_root: Path | None = None) -> None:
         self.workspace_root = workspace_root or Path.cwd()
         self.db_path = self.workspace_root / "data" / "literature_cache.db"
+        self.s2_rate_limited: bool = False
         self._init_database()
 
     @property
@@ -83,11 +85,27 @@ class NoveltyTool(BaseTool):
             """)
             conn.commit()
 
-    def fetch_semantic_scholar(self, query: str, limit: int = 10) -> List[Dict[str, Any]]:
-        """Semantic Scholar API から軽量メタデータ (TLDR含む) を取得"""
+    def get_total_cached_count(self) -> int:
+        """キャッシュ内の全ユニーク文献数を取得"""
+        with sqlite3.connect(self.db_path) as conn:
+            row = conn.execute("SELECT count(*) FROM papers").fetchone()
+            return row[0] if row else 0
+
+    def fetch_semantic_scholar(self, query: str, limit: int = 10) -> tuple[List[Dict[str, Any]], str]:
+        """Semantic Scholar API から軽量メタデータ (TLDR含む) を取得。返り値: (papers, status_message)"""
+        if self.s2_rate_limited:
+            return [], "rate_limited_skipped"
+
+        api_key = os.environ.get("S2_API_KEY") or os.environ.get("SEMANTIC_SCHOLAR_API_KEY")
+        headers = {
+            "User-Agent": "AntigravityAcademicRadar/1.0 (mailto:dev@reserch_course_navi.local)",
+        }
+        if api_key:
+            headers["x-api-key"] = api_key
+
         encoded_q = urllib.parse.quote(query)
         url = f"https://api.semanticscholar.org/graph/v1/paper/search?query={encoded_q}&fields=title,abstract,authors,year,venue,citationCount,tldr,url&limit={limit}"
-        req = urllib.request.Request(url, headers={"User-Agent": "AntigravityAcademicRadar/1.0"})
+        req = urllib.request.Request(url, headers=headers)
         papers = []
         try:
             with urllib.request.urlopen(req, timeout=8) as resp:
@@ -108,12 +126,20 @@ class NoveltyTool(BaseTool):
                         "citation_count": item.get("citationCount", 0),
                         "url": item.get("url", ""),
                     })
+                return papers, "ok"
+        except urllib.error.HTTPError as e:
+            if e.code == 429:
+                self.s2_rate_limited = True
+                logger.info("Semantic Scholar: 429 レート制限検知 (S2_API_KEY 未設定)。OpenAlex と arXiv にフォールバックします。")
+                return [], "rate_limited_429"
+            logger.warning(f"Semantic Scholar HTTP エラー: {e.code} {e.reason}")
+            return [], f"http_error_{e.code}"
         except Exception as e:
             logger.warning(f"Semantic Scholar API 取得エラー: {e}")
-        return papers
+            return [], "error"
 
-    def fetch_arxiv(self, query: str, limit: int = 10) -> List[Dict[str, Any]]:
-        """arXiv API からメタデータを取得"""
+    def fetch_arxiv(self, query: str, limit: int = 10) -> tuple[List[Dict[str, Any]], str]:
+        """arXiv API からメタデータを取得。返り値: (papers, status_message)"""
         encoded_q = urllib.parse.quote(query)
         url = f"http://export.arxiv.org/api/query?search_query=all:{encoded_q}&start=0&max_results={limit}"
         req = urllib.request.Request(url, headers={"User-Agent": "AntigravityAcademicRadar/1.0"})
@@ -149,15 +175,16 @@ class NoveltyTool(BaseTool):
                         "citation_count": 0,
                         "url": raw_id,
                     })
+                return papers, "ok"
         except Exception as e:
             logger.warning(f"arXiv API 取得エラー: {e}")
-        return papers
+            return [], "error"
 
-    def fetch_openalex(self, query: str, limit: int = 10) -> List[Dict[str, Any]]:
-        """OpenAlex API からメタデータを取得 (国内・多言語論文含む)"""
+    def fetch_openalex(self, query: str, limit: int = 10) -> tuple[List[Dict[str, Any]], str]:
+        """OpenAlex API からメタデータを取得 (国内・多言語論文含む)。返り値: (papers, status_message)"""
         encoded_q = urllib.parse.quote(query)
         url = f"https://api.openalex.org/works?search={encoded_q}&per-page={limit}"
-        req = urllib.request.Request(url, headers={"User-Agent": "AntigravityAcademicRadar/1.0"})
+        req = urllib.request.Request(url, headers={"User-Agent": "AntigravityAcademicRadar/1.0 (mailto:dev@reserch_course_navi.local)"})
         papers = []
         try:
             with urllib.request.urlopen(req, timeout=8) as resp:
@@ -193,9 +220,10 @@ class NoveltyTool(BaseTool):
                         "citation_count": cited,
                         "url": doi,
                     })
+                return papers, "ok"
         except Exception as e:
             logger.warning(f"OpenAlex API 取得エラー: {e}")
-        return papers
+            return [], "error"
 
     def save_papers_to_cache(self, papers: List[Dict[str, Any]]) -> int:
         """論文メタデータを SQLite キャッシュに保存"""
@@ -220,18 +248,32 @@ class NoveltyTool(BaseTool):
             providers = ["semantic_scholar", "arxiv", "openalex"]
 
         total_fetched: List[Dict[str, Any]] = []
+        provider_stats: Dict[str, Dict[str, Any]] = {}
+
         if "semantic_scholar" in providers:
-            total_fetched.extend(self.fetch_semantic_scholar(query, limit=limit))
+            s2_papers, s2_status = self.fetch_semantic_scholar(query, limit=limit)
+            provider_stats["semantic_scholar"] = {"status": s2_status, "count": len(s2_papers)}
+            total_fetched.extend(s2_papers)
+
         if "arxiv" in providers:
-            total_fetched.extend(self.fetch_arxiv(query, limit=limit))
+            arxiv_papers, arxiv_status = self.fetch_arxiv(query, limit=limit)
+            provider_stats["arxiv"] = {"status": arxiv_status, "count": len(arxiv_papers)}
+            total_fetched.extend(arxiv_papers)
+
         if "openalex" in providers:
-            total_fetched.extend(self.fetch_openalex(query, limit=limit))
+            openalex_papers, openalex_status = self.fetch_openalex(query, limit=limit)
+            provider_stats["openalex"] = {"status": openalex_status, "count": len(openalex_papers)}
+            total_fetched.extend(openalex_papers)
 
         saved_count = self.save_papers_to_cache(total_fetched)
+        total_in_db = self.get_total_cached_count()
+
         return {
             "query": query,
             "fetched_count": len(total_fetched),
-            "cached_total": saved_count,
+            "new_saved": saved_count,
+            "cached_total": total_in_db,
+            "provider_stats": provider_stats,
             "papers": total_fetched[:limit],
         }
 
