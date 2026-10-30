@@ -1,26 +1,15 @@
 ---
-title: コースナビゲーションにおけるマルチエージェント協調探索の提案と実証
+title: カリキュラム構造把握のための公開シラバス知識グラフと大規模言語モデルによる履修探索システムとインタービュー調査による検討
 author:
-  - name: 情報 太郎
-    affiliation: 情報学大学大学院 情報学研究科
-  - name: 処理 花子
-    affiliation: 情報学大学大学院 情報学研究科
+  - name: （著者名省略）
+    affiliation: （所属機関省略）
 abstract: |
-  本稿では，複雑な研究・履修計画の立案を支援するためのマルチエージェント協調探索アーキテクチャを提案する．従来のコース検索システムでは，多様な前提知識や研究興味に基づく柔軟なパス探索が困難であった．本提案システムでは，役割分担された自律エージェント群が協調的に知識グラフを探索・統合することで，ユーザーの個別要件に即した最適な学習・研究パスを動的に提示する．実データを用いた評価実験により，提案手法が従来手法と比較して探索精度および効率性を向上させることを実証した．
+  大学の履修選択は学修の質を大きく左右する重要な意思決定であるが，現行の公開シラバスは個別科目の断片的な点の情報にとどまっており，カリキュラム全体の構造や科目間のつながりを俯瞰することが困難である．専門知識の非対称性と探索の摩擦により，学生は自身の将来像や学習順序に基づいた科目選択を行えず，単位取得の容易さを優先する防衛的な選択に陥りやすいという課題が存在する．本研究では，大学の公開シラバスと履修系統図から科目間の依存関係および概念的関連性を保持する知識グラフを構築し，大規模言語モデルとの対話を通じて知識グラフを探索し履修科目とその選択順序を提案するシステムを試作した．シラバスおよび履修系統図データに対するグラフ構造とベクトル検索のハイブリッド探索の技術的比較枠組みを構築するとともに，プロトタイプの試用とインタビュー調査を通じてシステムの実現可能性と科目選択への影響を検証する．本稿では，提案システムの実現可能性を示すとともに，グラフ構造の導入が学生のカリキュラム構造把握および科目選択に与える影響について，プロトタイプの試用とインタビュー調査に基づく検証結果を報告する．
 keywords:
-  - マルチエージェントシステム
-  - ナビゲーション
   - 知識グラフ
-  - 履修支援
+  - 大規模言語モデル
+  - 履修探索システム
+  - カリキュラム構造
+  - ハイブリッド検索
+  - インタビュー調査
 ---
-
-<!-- 英文タイトルおよびアブストラクト（オプショナル枠） -->
-# How to Typeset Your Paper in MS-Word (Sample English Section) {.unnumbered}
-
-**Taro JOHO**^1^, **Hanako SHORI**^1^
-
-*1 Graduate School of Informatics, University of Informatics*
-
-**Abstract:** This paper proposes a multi-agent cooperative exploration architecture to support research course navigation. While traditional academic recommendation systems struggle with complex prerequisite dependencies and diverse learner interests, our approach utilizes specialized autonomous agents that cooperatively discover, validate, and optimize feasible navigation paths. Experimental evaluation demonstrates the effectiveness and computational efficiency of the proposed method.
-
-**Keywords:** Multi-Agent System, Course Navigation, Knowledge Graph, Academic Support

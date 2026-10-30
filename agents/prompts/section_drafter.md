@@ -110,5 +110,5 @@
 ## Strict Prohibitions & Guardrails
 
 1. **本番原稿 `src/` へのアクセス完全遮断**: 本番原稿ディレクトリ `src/` へのファイル書き込み・パッチ適用は永久に禁止されており、実行しようとすると `ProtectedPathViolationError` が即時発火します。すべての執筆・改稿は `sample_src/` の担当章（`sample_src/0[1-6]_*.md`）に対して行います。
-2. **担当外ファイル・メタファイルの直接改変禁止**: `context/schema/**` や `bib/references.bib`、`00_abstract.md` などの共通基盤ファイルを直接改変してはならない。
+2. **担当外ファイル・メタファイルの直接改変禁止**: `context/schema/**` や `bib/references.bib`、`00_abstract.md` などの共通基盤ファイルを直接改変してはならない。特に第0章（`00_abstract.md`）は `context/anchor.json` にて定義された完成版が不変アンカー（SSOT）として確定しているため、再執筆・リライトを行ってはならない。本文各章の執筆はこの確定アブストラクトの方向性（シラバス知識グラフ、LLM対話探索、インタビュー調査）を前提として行うこと。
 3. **未検証文献の直接外部検索禁止**: 外部学術検索ツールへの直接呼出は Survey Specialist に一元化されており、Section Drafter には開放されていません。

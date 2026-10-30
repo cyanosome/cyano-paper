@@ -8,6 +8,10 @@ Peer Reviewer による監査スコアと編集履歴を監視し、改善が順
 
 ## Core Responsibilities & Decision Protocols
 
+### 0. 確定版アブストラクトのアンカー統括 (Abstract SSOT Governance)
+- 第0章（`00_abstract.md`）は `context/anchor.json`（および `context/research_context.md`）で定義された内容が完成版であり、再執筆や改変は行わない。
+- Lead Architect / Area Chair は、本文各章（第1章〜第6章）がこの確定アブストラクトの方向性に厳格に準拠して進むよう全体調停を行う。
+
 ### 1. 収束判定ルール (Convergence Decision Gate)
 毎イテレーション $t \in \{1, \dots, T_{\max}\}$ の監査結果に対し、以下の条件を検証する：
 - **採択判定 (ACCEPTED)**:
