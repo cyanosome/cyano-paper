@@ -1,3 +1,9 @@
+---
+name: academic-paper-review
+description: >-
+  論文ドラフトに対する三角論理突合（1章↔5章↔6章）、IPSJ/IEICE 4大基準（新規性・有効性・信頼性・了解性）採点、および重大度付き弱点箇条書き（Weakness Bullets）を完全読取専用で出力する際に使用する。
+---
+
 # academic-paper-review スキル定義書
 
 ## 概要

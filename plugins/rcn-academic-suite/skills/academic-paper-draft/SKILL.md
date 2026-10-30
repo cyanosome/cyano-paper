@@ -1,3 +1,9 @@
+---
+name: academic-paper-draft
+description: >-
+  不変コアアンカー拘束下での章別執筆、数理形式化（Mode A）、実測DB直結の実験結果・義務的考察4部構成（Mode B）を展開し、Aider SEARCH/REPLACE 差分パッチを生成・適用する際に使用する。
+---
+
 # academic-paper-draft スキル定義書
 
 ## 概要

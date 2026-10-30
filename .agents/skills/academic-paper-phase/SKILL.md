@@ -1,3 +1,9 @@
+---
+name: academic-paper-phase
+description: >-
+  論文執筆フェーズ（ideation: アイデア発散・減点なし / strict: 厳格文字数・ページ制限）の確認および切り替えを迅速かつ安全に行う際に使用する。
+---
+
 # academic-paper-phase スキル定義書
 
 ## 概要
