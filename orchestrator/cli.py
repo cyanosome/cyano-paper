@@ -30,6 +30,7 @@ def main() -> int:
     parser.add_argument("--output-log", default="dist/iteration_history.json", help="反復履歴ログ出力先 (デフォルト: dist/iteration_history.json)")
     parser.add_argument("--db-path", default=None, help="実験データベースパス (デフォルト: data/experiments.db)")
     parser.add_argument("--agent-mode", action="store_true", default=False, help="自律エージェントリビジョン (AgentReviser) を有効化する")
+    parser.add_argument("--phase", choices=["ideation", "strict"], default=None, help="執筆フェーズ (ideation: アイデア発散優先・文字数警告のみ / strict: 厳格文字数制限・超過即欠陥)")
 
     args = parser.parse_args()
 
@@ -61,7 +62,7 @@ def main() -> int:
         from agents.rbac import RBACEnforcer
         from orchestrator.agent_runner import AgentReviser
         rbac = RBACEnforcer(workspace_root=workspace_root)
-        reviser = AgentReviser(workspace_root=workspace_root, target_dir=target_dir, rbac=rbac)
+        reviser = AgentReviser(workspace_root=workspace_root, target_dir=target_dir, rbac=rbac, phase=args.phase or "ideation")
         reviser_fn = reviser.revise
 
     print("=" * 72)
@@ -83,6 +84,7 @@ def main() -> int:
         telemetry_path=output_log,
         auto_commit=False,
         db_path=db_path,
+        phase=args.phase,
     )
 
     result = orchestrator.run_convergence_loop()

@@ -145,6 +145,7 @@ class PaperAuditor:
         bib_file: str = "bib/references.bib",
         config_file: str = "config/target_conf.yaml",
         anchor_file: str | None = None,
+        phase: str | None = None,
     ):
         self.repo_root = repo_root
         self.target_dir = repo_root / target_dir
@@ -167,6 +168,7 @@ class PaperAuditor:
                 self.anchor_path = sample_anchor
 
         self.chapters = DEFAULT_CHAPTERS
+        self.phase = phase
         self.load_config()
 
         self.findings: list[Finding] = []
@@ -185,13 +187,22 @@ class PaperAuditor:
     def load_config(self) -> None:
         """target_conf.yaml が存在する場合は読み込む"""
         if not self.config_path.exists() or yaml is None:
+            if self.phase is None:
+                self.phase = "ideation"
             return
         try:
             with open(self.config_path, encoding="utf-8") as f:
                 data = yaml.safe_load(f)
-            # ページバジェット等の上書きがあれば適用
+            if data and isinstance(data, dict):
+                fc = data.get("format_constraints", {})
+                if self.phase is None:
+                    self.phase = fc.get("writing_phase", "ideation")
         except Exception:
-            pass
+            if self.phase is None:
+                self.phase = "ideation"
+        if self.phase is None:
+            self.phase = "ideation"
+        self.phase = str(self.phase).lower().strip()
 
     def load_bibliography(self) -> None:
         """bib/references.bib から定義済み引用キーを抽出"""
@@ -267,18 +278,33 @@ class PaperAuditor:
             status = "空ファイル"
             self.findings.append(Finding("MAJOR", "空ファイル", str(rel_path), None, "ファイル本文が空です。"))
         elif pure_chars < ch.min_chars:
-            status = f"不足 ({pure_chars}/{ch.min_chars})"
+            if self.phase == "ideation":
+                status = f"執筆中 ({pure_chars}/{ch.min_chars})"
+            else:
+                status = f"不足 ({pure_chars}/{ch.min_chars})"
         elif pure_chars > ch.max_chars:
-            status = f"超過 ({pure_chars}/{ch.max_chars})"
-            self.findings.append(
-                Finding(
-                    "MAJOR",
-                    "バジェット超過",
-                    str(rel_path),
-                    None,
-                    f"文字数が上限を超過しています ({pure_chars} > {ch.max_chars} 字)。6P厳格制約のため圧縮が必要です。",
+            if self.phase == "ideation":
+                status = f"発散記述中 ({pure_chars}/{ch.max_chars})"
+                self.findings.append(
+                    Finding(
+                        "INFO",
+                        "バジェット参考",
+                        str(rel_path),
+                        None,
+                        f"[Ideation Phase] 現在文字数は上限を超過しています ({pure_chars} > {ch.max_chars} 字)。アイデア発散フェーズのため減点対象外です。",
+                    )
                 )
-            )
+            else:
+                status = f"超過 ({pure_chars}/{ch.max_chars})"
+                self.findings.append(
+                    Finding(
+                        "MAJOR",
+                        "バジェット超過",
+                        str(rel_path),
+                        None,
+                        f"文字数が上限を超過しています ({pure_chars} > {ch.max_chars} 字)。6P厳格制約のため圧縮が必要です。",
+                    )
+                )
 
         self.chapter_stats.append({
             "file": ch.file_name,
@@ -617,6 +643,7 @@ def main() -> int:
     parser.add_argument("--bib-file", default="bib/references.bib", help="BibTeX文献ファイルパス")
     parser.add_argument("--config-file", default="config/target_conf.yaml", help="ターゲット設定ファイルパス")
     parser.add_argument("--anchor-file", default=None, help="不変コアアンカーJSONファイルパス (デフォルト: context/anchor.sample.json)")
+    parser.add_argument("--phase", choices=["ideation", "strict"], default=None, help="執筆フェーズ (ideation: アイデア優先・バジェット減点なし / strict: 6P厳格バジェット収束)")
     parser.add_argument("--json", action="store_true", help="JSON形式で出力する")
     parser.add_argument("--strict", action="store_true", help="警告（MAJOR/MINOR）も異常終了対象とする")
 
@@ -631,6 +658,7 @@ def main() -> int:
         bib_file=args.bib_file,
         config_file=args.config_file,
         anchor_file=args.anchor_file,
+        phase=args.phase,
     )
 
     auditor.run_audit()

@@ -82,12 +82,14 @@ class AgentReviser:
         rbac: Optional[RBACEnforcer] = None,
         role: str = "section_drafter",
         model_fn: Optional[Callable[[str], str]] = None,
+        phase: str = "ideation",
     ) -> None:
         self.workspace_root = Path(workspace_root or Path.cwd()).resolve()
         self.target_dir = Path(target_dir or (self.workspace_root / "sample_src")).resolve()
         self.rbac = rbac or RBACEnforcer(workspace_root=self.workspace_root)
         self.role = role
         self.model_fn = model_fn
+        self.phase = phase
         # ルートリポジトリでの不用意なコミットを防止するため auto_commit=False を強制
         self.patch_tool = PatchTool(workspace_root=self.workspace_root, auto_commit=False)
         self.revision_history: List[Dict[str, Any]] = []
@@ -300,9 +302,18 @@ class AgentReviser:
                         ctx_end = min(len(lines), (target_line_idx or 0) + 4)
                         context_snippet = "".join(lines[ctx_start:ctx_end])
 
+                        phase_instruction = (
+                            "【執筆フェーズ方針: ideation (アイデア発散)】\n"
+                            "現在は初期ドラフト・発散フェーズです。文字数削減や無理な圧縮は行わず、主張の明確化・論拠補強・アイデアの具体化を最優先してください。\n\n"
+                            if self.phase == "ideation"
+                            else "【執筆フェーズ方針: strict (厳格文字数制限)】\n"
+                            "現在は提出直前の厳格制限フェーズです。指定された文字数・ページ予算を厳格に遵守し、無駄な贅肉表現を削ぎ落としてください。\n\n"
+                        )
+
                         prompt = (
                             f"あなたは Section Drafter です。以下の査読指摘事項（Finding）を解消するために、"
                             f"対象ファイルに対する Aider SEARCH/REPLACE 差分パッチを出力してください。\n\n"
+                            f"{phase_instruction}"
                             f"【対象ファイル】\n{rel_path}\n\n"
                             f"【指摘内容】\n重要度: {f_sev}\nカテゴリ: {f_cat}\n行番号: {f_line}\nメッセージ: {f_msg}\nスニペット: {f_snippet}\n\n"
                             f"【該当箇所の文脈】\n{context_snippet}\n\n"
