@@ -163,7 +163,7 @@ class PandocTool(BaseTool):
                 cleaned = re.sub(r"<!--.*?-->", "", text, flags=re.DOTALL)
                 # frontmatter 除去 (abstract のみ残す)
                 if f.name.startswith("00_"):
-                    m = re.search(r"abstract:\s*\|\s*(.*?)(?=\n[a-zA-Z0-9_\-]+:|\z)", cleaned, flags=re.DOTALL)
+                    m = re.search(r"abstract:\s*\|\s*(.*?)(?=\n[a-zA-Z0-9_\-]+:|\Z)", cleaned, flags=re.DOTALL)
                     if m:
                         cleaned = m.group(1)
 

@@ -18,7 +18,7 @@ class MCPServerSettings(BaseSettings):
     log_level: str = "INFO"
 
     # 通信トランスポート ("sse", "streamable-http", "stdio")
-    transport: Literal["sse", "streamable-http", "stdio"] = "sse"
+    transport: Literal["sse", "streamable-http", "stdio"] = "streamable-http"
 
     # ワークスペースルートパス (コンテナ内は /workspace、ホスト実行時はリポジトリルート)
     workspace_root: Path = Path("/workspace")
