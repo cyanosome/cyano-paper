@@ -31,6 +31,25 @@ from services.mcp_hub.tools.base import BaseTool
 logger = logging.getLogger("mcp_hub.novelty_tool")
 
 
+def normalize_doi(raw: str | None) -> str:
+    """DOI 文字列または URL から正規化された DOI ('10.xxxx/...') を抽出する"""
+    if not raw:
+        return ""
+    s = raw.strip()
+    s = re.sub(r"^https?://(?:dx\.)?doi\.org/", "", s, flags=re.IGNORECASE)
+    s = re.sub(r"^doi:\s*", "", s, flags=re.IGNORECASE)
+    m = re.search(r"(10\.\d{4,9}/[^\s\"<>]+)", s)
+    return m.group(1).rstrip(".,;)") if m else ""
+
+
+def strip_jats_xml(raw_abstract: str | None) -> str:
+    """Crossref 等の JATS XML タグ (<jats:p> 等) を除去してプレーンテキストに正規化する"""
+    if not raw_abstract:
+        return ""
+    no_tags = re.sub(r"<[^>]+>", " ", raw_abstract)
+    return re.sub(r"\s+", " ", no_tags).strip()
+
+
 class NoveltyTool(BaseTool):
     """先行研究メタ検証および人間向け読書トリアージを行う FastMCP ツール"""
 
@@ -49,7 +68,7 @@ class NoveltyTool(BaseTool):
         return "先行研究メタデータの収集・キャッシュ、4軸差分分析、および人間用読書トリアージレポートの生成"
 
     def _init_database(self) -> None:
-        """SQLite キャッシュデータベースの初期化"""
+        """SQLite キャッシュデータベースの初期化（既存DBへの doi 列安全マイグレーション対応）"""
         self.db_path.parent.mkdir(parents=True, exist_ok=True)
         with sqlite3.connect(self.db_path) as conn:
             conn.execute("""
@@ -64,9 +83,19 @@ class NoveltyTool(BaseTool):
                     tldr TEXT,
                     citation_count INTEGER DEFAULT 0,
                     url TEXT,
+                    doi TEXT DEFAULT '',
                     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
                 )
             """)
+            cols = {row[1] for row in conn.execute("PRAGMA table_info(papers)").fetchall()}
+            if "doi" not in cols:
+                conn.execute("ALTER TABLE papers ADD COLUMN doi TEXT DEFAULT ''")
+                # 既存レコードの url から DOI を後方補完
+                rows = conn.execute("SELECT paper_id, url FROM papers").fetchall()
+                for pid, url_val in rows:
+                    extracted = normalize_doi(url_val)
+                    if extracted:
+                        conn.execute("UPDATE papers SET doi = ? WHERE paper_id = ?", (extracted, pid))
             conn.execute("""
                 CREATE TABLE IF NOT EXISTS evaluations (
                     paper_id TEXT PRIMARY KEY,
@@ -104,7 +133,7 @@ class NoveltyTool(BaseTool):
             headers["x-api-key"] = api_key
 
         encoded_q = urllib.parse.quote(query)
-        url = f"https://api.semanticscholar.org/graph/v1/paper/search?query={encoded_q}&fields=title,abstract,authors,year,venue,citationCount,tldr,url&limit={limit}"
+        url = f"https://api.semanticscholar.org/graph/v1/paper/search?query={encoded_q}&fields=title,abstract,authors,year,venue,citationCount,tldr,url,externalIds&limit={limit}"
         req = urllib.request.Request(url, headers=headers)
         papers = []
         try:
@@ -114,6 +143,8 @@ class NoveltyTool(BaseTool):
                     authors = ", ".join([a.get("name", "") for a in item.get("authors", [])])
                     tldr_obj = item.get("tldr") or {}
                     tldr_text = tldr_obj.get("text", "")
+                    ext_ids = item.get("externalIds") or {}
+                    doi_clean = normalize_doi(ext_ids.get("DOI") or item.get("url") or "")
                     papers.append({
                         "paper_id": f"s2_{item.get('paperId')}",
                         "source": "semantic_scholar",
@@ -124,7 +155,8 @@ class NoveltyTool(BaseTool):
                         "abstract": item.get("abstract", "") or "",
                         "tldr": tldr_text,
                         "citation_count": item.get("citationCount", 0),
-                        "url": item.get("url", ""),
+                        "url": f"https://doi.org/{doi_clean}" if doi_clean and not item.get("url") else (item.get("url") or ""),
+                        "doi": doi_clean,
                     })
                 return papers, "ok"
         except urllib.error.HTTPError as e:
@@ -193,9 +225,13 @@ class NoveltyTool(BaseTool):
                     title = item.get("title") or ""
                     year = item.get("publication_year") or 0
                     authors = ", ".join([a.get("author", {}).get("display_name", "") for a in item.get("authorships", [])])
-                    venue = item.get("primary_location", {}).get("source", {}).get("display_name", "") or ""
+                    prim_loc = item.get("primary_location") or {}
+                    prim_src = prim_loc.get("source") or {}
+                    venue = prim_src.get("display_name", "") or ""
                     cited = item.get("cited_by_count", 0)
-                    doi = item.get("doi", "") or item.get("id", "")
+                    doi_raw = item.get("doi", "") or ""
+                    doi_clean = normalize_doi(doi_raw)
+                    doi = doi_raw or item.get("id", "")
                     
                     # OpenAlex abstract inverted index を復元
                     inv_index = item.get("abstract_inverted_index")
@@ -219,24 +255,150 @@ class NoveltyTool(BaseTool):
                         "tldr": "",
                         "citation_count": cited,
                         "url": doi,
+                        "doi": doi_clean,
                     })
                 return papers, "ok"
         except Exception as e:
             logger.warning(f"OpenAlex API 取得エラー: {e}")
             return [], "error"
 
+    def fetch_crossref(self, query: str, limit: int = 10) -> tuple[List[Dict[str, Any]], str]:
+        """Crossref REST API から公式 DOI・書誌・アブストラクト・被引用数を取得。返り値: (papers, status_message)"""
+        encoded_q = urllib.parse.quote(query)
+        url = f"https://api.crossref.org/works?query={encoded_q}&rows={limit}"
+        req = urllib.request.Request(
+            url,
+            headers={"User-Agent": "AntigravityAcademicRadar/1.0 (mailto:dev@reserch_course_navi.local)"},
+        )
+        papers: List[Dict[str, Any]] = []
+        try:
+            with urllib.request.urlopen(req, timeout=8) as resp:
+                data = json.loads(resp.read().decode("utf-8"))
+                items = (data.get("message") or {}).get("items") or []
+                for item in items:
+                    papers.append(self._parse_crossref_item(item))
+                return [p for p in papers if p.get("title")], "ok"
+        except Exception as e:
+            logger.warning(f"Crossref API 取得エラー: {e}")
+            return [], "error"
+
+    def _parse_crossref_item(self, item: Dict[str, Any]) -> Dict[str, Any]:
+        """Crossref work レコードを内部正規化辞書に変換する"""
+        titles = item.get("title") or []
+        title = re.sub(r"\s+", " ", titles[0]).strip() if titles else ""
+        doi_clean = normalize_doi(item.get("DOI") or "")
+        author_names: List[str] = []
+        for a in item.get("author") or []:
+            given = (a.get("given") or "").strip()
+            family = (a.get("family") or a.get("name") or "").strip()
+            full = f"{given} {family}".strip()
+            if full:
+                author_names.append(full)
+        authors = ", ".join(author_names)
+
+        year = 0
+        for date_key in ("published-print", "published-online", "issued", "created"):
+            date_parts = ((item.get(date_key) or {}).get("date-parts") or [[]])[0]
+            if date_parts and isinstance(date_parts[0], int):
+                year = date_parts[0]
+                break
+
+        containers = item.get("container-title") or []
+        venue = containers[0].strip() if containers else (item.get("publisher") or "")
+        abstract = strip_jats_xml(item.get("abstract"))
+        cited = int(item.get("is-referenced-by-count") or 0)
+        url_val = f"https://doi.org/{doi_clean}" if doi_clean else (item.get("URL") or "")
+        safe_id = re.sub(r"[^a-zA-Z0-9_\-]", "_", doi_clean) if doi_clean else str(hash(title))
+
+        return {
+            "paper_id": f"crossref_{safe_id}",
+            "source": "crossref",
+            "title": title,
+            "authors": authors,
+            "year": year,
+            "venue": venue,
+            "abstract": abstract,
+            "tldr": "",
+            "citation_count": cited,
+            "url": url_val,
+            "doi": doi_clean,
+            "volume": str(item.get("volume") or ""),
+            "pages": str(item.get("page") or ""),
+        }
+
+    def fetch_work_by_doi(self, doi: str) -> Optional[Dict[str, Any]]:
+        """指定された DOI の実在を Crossref / OpenAlex で直接突合し、正規化レコードをキャッシュして返す"""
+        clean_doi = normalize_doi(doi)
+        if not clean_doi:
+            return None
+
+        headers = {"User-Agent": "AntigravityAcademicRadar/1.0 (mailto:dev@reserch_course_navi.local)"}
+        # 1. Crossref 公式ワークエンドポイント
+        cr_url = f"https://api.crossref.org/works/{urllib.parse.quote(clean_doi, safe='')}"
+        try:
+            req = urllib.request.Request(cr_url, headers=headers)
+            with urllib.request.urlopen(req, timeout=8) as resp:
+                data = json.loads(resp.read().decode("utf-8"))
+                msg = data.get("message") or {}
+                parsed = self._parse_crossref_item(msg)
+                if parsed.get("title"):
+                    self.save_papers_to_cache([parsed])
+                    return parsed
+        except Exception as e:
+            logger.debug(f"Crossref DOI lookup フォールバック ({clean_doi}): {e}")
+
+        # 2. OpenAlex フォールバック
+        oa_url = f"https://api.openalex.org/works/https://doi.org/{urllib.parse.quote(clean_doi, safe='/')}"
+        try:
+            req = urllib.request.Request(oa_url, headers=headers)
+            with urllib.request.urlopen(req, timeout=8) as resp:
+                item = json.loads(resp.read().decode("utf-8"))
+                title = item.get("title") or ""
+                if title:
+                    authors = ", ".join(
+                        [a.get("author", {}).get("display_name", "") for a in item.get("authorships", [])]
+                    )
+                    prim_loc = item.get("primary_location") or {}
+                    prim_src = prim_loc.get("source") or {}
+                    inv_index = item.get("abstract_inverted_index")
+                    abstract = ""
+                    if inv_index:
+                        word_pos = [(pos, w) for w, positions in inv_index.items() for pos in positions]
+                        word_pos.sort()
+                        abstract = " ".join([w for _, w in word_pos])
+                    rec = {
+                        "paper_id": f"openalex_{item.get('id', '').split('/')[-1]}",
+                        "source": "openalex",
+                        "title": title,
+                        "authors": authors,
+                        "year": item.get("publication_year") or 0,
+                        "venue": prim_src.get("display_name", "") or "",
+                        "abstract": abstract,
+                        "tldr": "",
+                        "citation_count": item.get("cited_by_count", 0),
+                        "url": f"https://doi.org/{clean_doi}",
+                        "doi": clean_doi,
+                    }
+                    self.save_papers_to_cache([rec])
+                    return rec
+        except Exception as e:
+            logger.debug(f"OpenAlex DOI lookup 失敗 ({clean_doi}): {e}")
+
+        return None
+
     def save_papers_to_cache(self, papers: List[Dict[str, Any]]) -> int:
         """論文メタデータを SQLite キャッシュに保存"""
         saved = 0
         with sqlite3.connect(self.db_path) as conn:
             for p in papers:
+                doi_val = normalize_doi(p.get("doi") or p.get("url") or "")
                 conn.execute("""
                     INSERT OR REPLACE INTO papers 
-                    (paper_id, source, title, authors, year, venue, abstract, tldr, citation_count, url)
-                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    (paper_id, source, title, authors, year, venue, abstract, tldr, citation_count, url, doi)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """, (
                     p["paper_id"], p["source"], p["title"], p["authors"], p["year"],
-                    p["venue"], p["abstract"], p["tldr"], p["citation_count"], p["url"]
+                    p["venue"], p["abstract"], p["tldr"], p["citation_count"], p["url"], doi_val
                 ))
                 saved += 1
             conn.commit()
@@ -245,7 +407,7 @@ class NoveltyTool(BaseTool):
     def search_and_cache(self, query: str, providers: List[str] | None = None, limit: int = 10) -> Dict[str, Any]:
         """指定されたプロバイダーから文献を検索し、SQLite にキャッシュして返却"""
         if providers is None:
-            providers = ["semantic_scholar", "arxiv", "openalex"]
+            providers = ["semantic_scholar", "arxiv", "openalex", "crossref"]
 
         total_fetched: List[Dict[str, Any]] = []
         provider_stats: Dict[str, Dict[str, Any]] = {}
@@ -264,6 +426,11 @@ class NoveltyTool(BaseTool):
             openalex_papers, openalex_status = self.fetch_openalex(query, limit=limit)
             provider_stats["openalex"] = {"status": openalex_status, "count": len(openalex_papers)}
             total_fetched.extend(openalex_papers)
+
+        if "crossref" in providers:
+            cr_papers, cr_status = self.fetch_crossref(query, limit=limit)
+            provider_stats["crossref"] = {"status": cr_status, "count": len(cr_papers)}
+            total_fetched.extend(cr_papers)
 
         saved_count = self.save_papers_to_cache(total_fetched)
         total_in_db = self.get_total_cached_count()

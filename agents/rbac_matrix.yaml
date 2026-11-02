@@ -21,6 +21,11 @@ roles:
       - "novelty_search_candidates"
       - "novelty_assess_threats"
       - "novelty_generate_triage_report"
+      - "literature_search_for_chapters"
+      - "literature_resolve_bibtex"
+      - "literature_stage_candidate"
+      - "literature_list_candidates"
+      - "literature_build_chapter_evidence_pack"
       - "system_info"
     denied_tools:
       - "apply_patch"
@@ -34,6 +39,7 @@ roles:
       - "anchor_commit_immutable"
       - "anchor_generate_scaffold"
       - "anchor_extract_from_proposal"
+      - "literature_promote_candidates"
     allowed_write_paths: []
     forbidden_paths:
       - "src/**"
@@ -67,6 +73,8 @@ roles:
       - "patch_preview"
       - "patch_apply_search_replace"
       - "anchor_validate_draft"
+      - "literature_list_candidates"
+      - "literature_build_chapter_evidence_pack"
       - "system_info"
     denied_tools:
       - "rollback_patch"
@@ -79,6 +87,10 @@ roles:
       - "novelty_search_candidates"
       - "novelty_assess_threats"
       - "novelty_generate_triage_report"
+      - "literature_search_for_chapters"
+      - "literature_resolve_bibtex"
+      - "literature_stage_candidate"
+      - "literature_promote_candidates"
     allowed_write_paths:
       - "sample_src/0[1-6]_*.md"
       - "dist/**"
@@ -114,6 +126,8 @@ roles:
       - "anchor_validate_draft"
       - "novelty_assess_threats"
       - "novelty_generate_triage_report"
+      - "literature_list_candidates"
+      - "literature_build_chapter_evidence_pack"
       - "system_info"
     denied_tools:
       - "apply_patch"
@@ -126,6 +140,10 @@ roles:
       - "anchor_generate_scaffold"
       - "anchor_extract_from_proposal"
       - "novelty_search_candidates"
+      - "literature_search_for_chapters"
+      - "literature_resolve_bibtex"
+      - "literature_stage_candidate"
+      - "literature_promote_candidates"
     allowed_write_paths:
       - "reviews/**"
       - "dist/**"
@@ -172,6 +190,12 @@ roles:
       - "novelty_search_candidates"
       - "novelty_assess_threats"
       - "novelty_generate_triage_report"
+      - "literature_search_for_chapters"
+      - "literature_resolve_bibtex"
+      - "literature_stage_candidate"
+      - "literature_list_candidates"
+      - "literature_promote_candidates"
+      - "literature_build_chapter_evidence_pack"
       - "system_info"
     denied_tools: []
     allowed_write_paths:

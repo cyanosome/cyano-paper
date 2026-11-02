@@ -86,6 +86,19 @@ def probe_apis(tool: NoveltyTool) -> dict[str, bool]:
         print(f"      [FAIL] 予期せぬエラー (status: {s2_status})")
         results["semantic_scholar"] = False
 
+    # 4. Crossref
+    print("\n  (4) Crossref API (api.crossref.org)...")
+    cr_papers, cr_status = tool.fetch_crossref(query="reciprocal rank fusion cormack", limit=2)
+    if cr_status == "ok" and len(cr_papers) > 0:
+        p0 = cr_papers[0]
+        print(f"      [PASS] 疎通成功 (取得: {len(cr_papers)} 件)")
+        print(f"             - タイトル例: {p0['title'][:60]}...")
+        print(f"             - 出典 DOI:   {p0.get('doi', '')}")
+        results["crossref"] = True
+    else:
+        print(f"      [FAIL] Crossref 取得失敗 (status: {cr_status})")
+        results["crossref"] = False
+
     return results
 
 
@@ -232,7 +245,7 @@ def main() -> int:
     print("\n" + "=" * 72)
     print("  検証結果サマリー")
     print("=" * 72)
-    print(f"  1. ライブ API 疎通 (arXiv, OpenAlex, S2): {'PASS' if all(t1_results.values()) else 'FAIL'}")
+    print(f"  1. ライブ API 疎通 (arXiv/OpenAlex/S2/CR): {'PASS' if all(t1_results.values()) else 'FAIL'}")
     print(f"  2. Circuit Breaker レート制限保護:       {'PASS' if t2_pass else 'FAIL'}")
     print(f"  3. キャッシュ文献データ真正性:           {'PASS' if t3_pass else 'FAIL'}")
     print(f"  4. Tier 1 論文外部 DOI 実在性突合:       {'PASS' if t4_pass else 'FAIL'}")

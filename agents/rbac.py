@@ -65,6 +65,12 @@ TOOL_ALIASES: Dict[str, Set[str]] = {
     "novelty_search_candidates": {"novelty_search_candidates"},
     "novelty_assess_threats": {"novelty_assess_threats"},
     "novelty_generate_triage_report": {"novelty_generate_triage_report"},
+    "literature_search_for_chapters": {"literature_search_for_chapters"},
+    "literature_resolve_bibtex": {"literature_resolve_bibtex"},
+    "literature_stage_candidate": {"literature_stage_candidate"},
+    "literature_list_candidates": {"literature_list_candidates"},
+    "literature_promote_candidates": {"literature_promote_candidates"},
+    "literature_build_chapter_evidence_pack": {"literature_build_chapter_evidence_pack"},
     "system_info": {"system_info"},
 }
 
