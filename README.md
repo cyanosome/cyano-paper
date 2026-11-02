@@ -1,184 +1,183 @@
-# 研究論文執筆プロジェクト：reserach_course_navi
+# 研究論文執筆プロジェクト：reserch_course_navi
+## 〜Antigravity & Docker FastMCP による人間・AI協調論文執筆環境〜
 
-本リポジトリは，情報処理学会（IPSJ）DBS/IFAT合同研究会（最大6ページ，締切 2026年11月13日）への論文投稿を目的とし，Obsidian配下でマルチエージェント（Antigravity）と人間が協調して執筆・ビルドを行うための統合環境です．
+本リポジトリは，情報処理学会（IPSJ）DBS/IFAT合同研究会（最大6ページ，締切 2026年11月13日）への論文投稿を目的とし，4大専門AIエージェントと人間（研究者）が協調して執筆・検証・ビルドを行うための学術論文執筆基盤です．
+
+**「引用ハルシネーション0%」「実験数値捏造ゼロ」「章間論理乖離ゼロ」「最大6ページ厳格遵守」** を工学的に保証し，AIの探索速度と人間の査読・意思決定を融合したワークフローを提供します．
 
 ---
 
 ## 1. プロジェクト基本要件
 
-- **対象研究会：** 第184回 データベースシステム研究会（SIG-DBS） / 第165回 情報基礎とアクセス技術研究会（SIG-IFAT） 合同研究会
+- **対象研究会：** 情報処理学会 第184回 データベースシステム研究会（SIG-DBS） / 第165回 情報基礎とアクセス技術研究会（SIG-IFAT） 合同研究会
 - **開催日：** 2026年12月18日(金) 〜 19日(土)
 - **原稿締切：** **2026年11月13日(金) 23:59（厳守）**
 - **ページ制限：** **6ページ以内（推奨 5.5ページ前後）**
 - **成果物形式：** 情報処理学会公式LaTeX（`ipsj.cls` v4.1）準拠 2段組PDF（`dist/paper_draft.pdf`）および中間LaTeX（`dist/paper_draft.tex`）
-- **執筆ソース形式：** Markdown（章別分割管理・Pandoc + Docker TeX Liveによる学会完全準拠組版）
+- **執筆ソース形式：** Markdown（章別分割管理・Pandoc + Docker TeX Live による学会完全準拠組版）
 - **リモートリポジトリ：** `https://github.com/cyanosome/reserch_course_navi`
 
 ---
 
-## 2. ディレクトリ構成
+## 2. 5段階コア執筆ワークフロー (Core Workflow)
+
+本リポジトリにおける論文執筆は，以下の**5つのフェーズ**に沿って進行します．詳細な操作方法は [docs/user_guide.md](docs/user_guide.md) を参照してください．
+
+```mermaid
+flowchart LR
+    S1["1. 初期構築<br/>(Docker & MCP)"] --> S2["2. コンテキスト投入<br/>＆ Anchor策定"]
+    S2 --> S3["3. AI仮執筆<br/>(sample_src/)"]
+    S3 --> S4["4. 人間による吟味<br/>＆ 本番化 (src/)"]
+    S4 --> S5["5. 高度検証ツール<br/>(新規性・文献・論理)"]
+```
+
+### Stage 1: 初期構築（Docker & FastMCP 起動）
+- FastMCP ツール群と Traefik リバースプロキシを起動し，Antigravity IDE に Streamable HTTP（SSE）経由で接続します．
+```bash
+docker compose -f proxy/compose.yaml up -d && docker compose up -d
+uv run python scripts/check_infra.py
+```
+
+### Stage 2: コンテキスト投入と不変コアアンカー（SSOT）策定
+- `context/` 配下に研究構想（`research_context.md`）や確定実装仕様（`system_overview.md`）を投入．
+- `init_anchor.py` により，タイトル・5要素構造化要旨・主貢献（C1, C2）・グローバル数式記号表を不変アンカー（`context/anchor.json`）として確定．
+- **Abstract SSOT**: `00_abstract.md` は完成版として固定され，AIによるリライトは禁止されます．
+
+### Stage 3: AIエージェント群による仮執筆（`sample_src/`）
+- 4つの専門ロール（Area Chair, Section Drafter, Survey Specialist, Peer Reviewer）が協調し，検証用ディレクトリ `sample_src/` に仮ドラフトを執筆．
+- **Inside-Out順序**: 第3章・第4章（数理・確定実装） $\to$ 第5章（結果不変 `[SLOT:*]` 骨格と4レジーム分岐） $\to$ 第2章・第1章・第6章（外殻章）．
+- **執筆フェーズ制御**: 初期は `ideation`（文字数減点なし），提出前は `strict`（6P超過を厳格判定）．
+
+### Stage 4: 人間による吟味・採択と本番原稿執筆（`src/` への転記）
+- **原稿保護ガードレール**: 本番原稿 `src/` は AI による書き込みが物理遮断（`ProtectedPathViolationError`）されています．
+- 研究者本人が `sample_src/` の生成物をレビューし，優れた段落や数理展開を `src/` へ吟味・転記・推敲します（Human-in-the-Loop）．
+- Git コミットは研究者自身がローカルで実施（リモートへの push は人間専管）．
+
+### Stage 5: 高度な検証ツールのフル活用
+- **新規性監査**: `novelty_*` による競合先行研究の脅威度スコアリングと過大主張抑止．
+- **2段階 BibTeX ガバナンス**: `literature_*`（ステージング $\to$ 昇格）と `bibtex_*` による引用ハルシネーション 0 件の証明．
+- **三角論理突合**: 1章 貢献 $C \iff$ 5章 実証 $E \iff$ 6章 結言 $S$ の論理突合と Scope Calibration（過大主張のトーン引下げ）．
+- **自動組版と幾何学監査**: `audit_budget.py` による物理行数推計と `build_latex.py` による学会公式PDF生成．
+
+---
+
+## 3. ディレクトリ構成
 
 ```text
 reserch_course_navi/
-├── .gitignore                      # Git除外設定（dist/、キャッシュ等）
-├── README.md                       # 本ドキュメント
-├── CHANGELOG.md                    # 変更履歴・更新追跡ログ (Keep a Changelog)
-├── compose.yaml                    # アプリケーション層 Compose (Pandoc & TeX Live組版環境)
-├── pyproject.toml                  # Pythonツール・MCP・監査依存管理 (uv)
+├── .agents/                        # [IDE層] Antigravity 統合エージェント設定・MCP接続定義
+│   ├── mcp_config.json             # FastMCP Hub (http://localhost/mcp) 接続設定
+│   ├── subagents.json              # 4大専門サブエージェント定義
+│   └── skills/                     # 専門スキル群 (survey, draft, review, orchestrate, phase)
 │
-├── .antigravity/skills/            # [IDE層] Antigravity共通執筆・構文規律スキル
-│   ├── academic-style.md           # 学術文体（Rule R1〜R3・常体・「提案手法」統一）
-│   ├── pandoc-rules.md             # 相互参照記法（@fig, @tbl, @eq, [@cite]）
-│   └── agent-coordination.md       # Task Board 排他制御・6Pバジェット・局所化
-│
-├── docker/                         # 各種バックエンドの Dockerfile 群
-│   └── pandoc/                     # 学術組版コンテナ (Pandoc 3.x + crossref + TeX Live + 日本語フォント)
-│
-├── services/                       # FastMCP サーバー実装
-│   └── mcp_hub/tools/              # 文献突合、実測値参照、Pandoc/LaTeXビルド、差分パッチ
+├── compose.yaml                    # FastMCP Hub および Pandoc 組版コンテナ Compose
+├── proxy/compose.yaml              # Traefik L7 リバースプロキシ Compose (ポート 80)
+├── pyproject.toml                  # Python ツール・MCP・監査依存管理 (uv)
 │
 ├── context/                        # プロジェクト単一真実源 (SSOT)
-│   ├── schema/                     # anchor.schema.json (SSOTデータ契約)
-│   ├── anchor.json                 # 不変コア（タイトル/3大貢献/記号表）機械可読版
-│   ├── research_context.md         # 単一真実源（研究概要・3大貢献・用語統一集）
-│   └── task_board.md               # 執筆カンバン・章排他制御ボード
+│   ├── anchor.json                 # 不変コアアンカー（タイトル/主貢献C1・C2/数式記号表）
+│   ├── research_context.md         # 研究概要・確定版アブストラクト・用語集
+│   ├── system_overview.md          # 実装確定仕様（データ規模・PDF座標解析・DBスキーマ）
+│   └── architecture.md             # アーキテクチャ全体設計・計算量導出
 │
-├── src/                            # 本番用：章別ソースMarkdown（全6章＋要旨）
-│   ├── 00_abstract.md              # アブストラクト（目標0.5P）
-│   ├── 01_introduction.md          # 第1章：はじめに（目標1.0P）
-│   ├── 02_related_work.md          # 第2章：関連研究（目標0.8P）
-│   ├── 03_proposed_method.md       # 第3章：提案手法（目標1.5P・コア）
-│   ├── 04_implementation.md        # 第4章：実装（目標0.7P）
-│   ├── 05_evaluation.md            # 第5章：実験と考察（目標1.5P）
-│   └── 06_conclusion.md            # 第6章：おわりに（目標0.5P）
+├── src/                            # 【本番原稿】人間専管・AI書き込み禁止保護パス
+│   ├── 00_abstract.md              # 第0章：要旨（確定版SSOT・再執筆不要）
+│   ├── 01_introduction.md 〜 06_conclusion.md
 │
-├── sample_src/                     # 検証用：学術要素完全網羅サンプル原稿（リファレンス）
-│   └── 00_abstract.md 〜 08_appendix.md
+├── sample_src/                     # 【仮ドラフト】AIエージェント自律執筆・実験用検証原稿
+│   ├── 00_abstract.md 〜 06_conclusion.md
 │
-├── assets/                         # 図表画像ディレクトリ
-├── bib/                            # 書誌情報データベース・引用スタイル
-├── config/                         # 組版・バジェット設定
-├── templates/                      # 学会公式組版テンプレート
-│   ├── ipsj/                       # 情報処理学会公式 LaTeX スタイルファイル群（ipsj.cls v4.1, ipsjcommon.sty等）
-│   ├── ipsj_template.latex         # Pandoc用 学会準拠 LaTeX テンプレート
-│   └── reference.docx              # 旧Word用リファレンステンプレート（互換用）
+├── bib/                            # 書誌情報データベース (2段階ガバナンス)
+│   ├── candidates.bib              # Stage 1: 外部検索済み候補文献 (ステージング)
+│   └── references.bib              # Stage 2: 承認・昇格済み正式文献 (本文引用対象)
 │
+├── data/                           # 実験DB・文献キャッシュ
+│   ├── experiments.db              # 実測メトリクス SQLite データベース
+│   └── literature_cache.db         # 文献メタデータローカルキャッシュ
+│
+├── dist/                           # 生成成果物 (中間.tex, 公式準拠.pdf, 判定ログ)
+├── templates/                      # 情報処理学会公式 LaTeX スタイルファイル群 (ipsj.cls v4.1等)
 ├── scripts/                        # 決定論的ツール・監査スクリプト群
-│   ├── build_latex.py              # [推奨] LaTeX 統合ビルドツール (Markdown -> 中間.tex -> 公式準拠PDF)
-│   ├── audit_budget.py             # 幾何学的行数バジェット監査 (ADR-0012 準拠の6P超過予測)
-│   ├── audit_paper.py              # Python版総合監査 (文字数/学術文体/引用突合)
-│   └── validate_mermaid.py         # Mermaid静的構文リンター
-│
 └── docs/                           # システム設計・運用ガバナンスドキュメント
-    ├── README.md                   # ドキュメントポータル (全体マップ)
-    ├── architecture.md             # システムアーキテクチャ・パイプライン詳細
-    ├── roadmap.md                  # 研究開発ロードマップ・締切フェーズ計画
-    ├── governance.md               # 3層記録方式・6Pバジェット監査基準
-    └── adr/                        # Architecture Decision Records (意思決定記録)
+    ├── user_guide.md               # 人間のための論文執筆・システム利用総合ガイド (完全版)
+    ├── architecture.md             # システムアーキテクチャ詳細
+    └── roadmap.md                  # 研究開発ロードマップ
 ```
 
 ---
 
-## 3. 執筆戦略とエージェント協調規律
+## 4. 4-Agent 協調体制と主要 FastMCP ツール群
 
-### 3.1 Inside-Out執筆順序
+| ロール名 | Antigravity 役割 | 権限範囲 | 主な責務・使用ツール |
+| :--- | :--- | :--- | :--- |
+| **Lead Architect / Area Chair** | 親エージェント | 統轄・裁定 | 論文骨子管理，収束ループ（$T_{\max}=3$）統轄，異常検知時の Scope Calibration 強制裁定 |
+| **Survey Specialist** | サブエージェント | 完全読取専用 | `literature_search_for_chapters`, `literature_stage_candidate`, `bibtex_validate_citations_in_text` |
+| **Section Drafter** | サブエージェント | `sample_src/` のみ | Mode A (数理形式化) / Mode B (実測直結・4レジーム骨格) の執筆，SEARCH/REPLACE 差分生成 |
+| **Peer Reviewer** | サブエージェント | 完全読取専用 | 三角論理突合（1章 ↔ 5章 ↔ 6章），IPSJ/IEICE 4大基準採点，重大度付き弱点箇条書き出力 |
 
-1. **第3章（提案手法）＆ 第4章（実装）：** 最も具体物があるコアを固定し、開発スコープを画定。
-2. **第5章（実験と考察）：** ダミー図表を先行配置し、検証できたこと／限界の境界線を確定。
-3. **第2章（関連研究）：** 提案手法の差分に基づき、既存研究とのポジショニングを明確化。
-4. **第1章（はじめに）：** 実証された貢献（3点）のみを宣言。
-5. **第6章（おわりに）：** 1章の問いに答え、5章の限界を今後の課題へ昇華。
-6. **要旨・推敲：** 全体の最終照合。
-
-### 3.2 排他制御プロトコル
-
-複数エージェントが作業する際は、`context/task_board.md` で対象章のステータスを `In Progress` に設定し、他エージェントとの重複編集を禁止します。
-
-### 3.3 記法規律
-
-- **図の参照：** `![説明](assets/fig.png){#fig:label}` $\to$ 本文中 `@fig:label`
-- **表の参照：** `Table: 説明 {#tbl:label}` $\to$ 本文中 `@tbl:label`
-- **式の参照：** `$$ 式 $${#eq:label}` $\to$ 本文中 `@eq:label`
-- **文献引用：** `[@key]` または `[@key1; @key2]`
+### 主要 FastMCP ツール一覧
+- **`literature_search_for_chapters`**: OpenAlex / Crossref / arXiv を章別テーマで横断検索．
+- **`literature_stage_candidate`**: 検証済み文献を `bib/candidates.bib` へ安全にステージング．
+- **`literature_promote_candidates`**: 重複検査を経て `bib/references.bib` へ正式昇格．
+- **`bibtex_validate_citations_in_text`**: 原稿内の全引用キーを突合し，未解決 `[?]` を検知．
+- **`metrics_query_readonly` / `metrics_verify_claim_value`**: 実験DB（`data/experiments.db`）の実測値突合．
+- **`novelty_assess_threats`**: 先行研究との脅威度判定および Reading Triage Matrix 生成．
+- **`pandoc_build_draft`**: 中間 LaTeX および学会公式準拠 2段組PDF の自動コンパイル．
 
 ---
 
-## 4. ビルド方法
+## 5. ビルド方法と品質監査
 
-本プロジェクトでは，執筆体験に優れたMarkdownによる章別執筆を維持しつつ，Pandocと情報処理学会公式LaTeXテンプレート（`ipsj.cls` v4.1）を組み合わせて学会完全準拠の2段組PDF（`dist/paper_draft.pdf`）および中間LaTeX（`dist/paper_draft.tex`）を生成します．
-
-### 方法A: Python 統合ビルドツール（推奨・Fail-Fast設計）
-
-ホスト側のPandoc（Markdown $\to$ LaTeX変換）とDockerコンテナ内のTeX Live（LaTeX $\to$ PDF組版）をシームレスに自動連携します：
-
+### 5.1 LaTeX 統合ビルドツール (推奨)
 ```bash
-# 本番原稿 (src/) のビルド -> dist/paper_draft.tex および dist/paper_draft.pdf
-uv run python scripts/build_latex.py --target paper
-
 # サンプル原稿 (sample_src/) のビルド -> dist/sample_draft.tex および dist/sample_draft.pdf
 uv run python scripts/build_latex.py --target sample
+
+# 本番原稿 (src/) のビルド -> dist/paper_draft.tex および dist/paper_draft.pdf
+uv run python scripts/build_latex.py --target paper
 ```
 
 > [!NOTE]
-> **Docker環境のFail-Fast通知について**
-> 組版環境（TeX Live）はDockerコンテナを標準としています．Docker Desktopが起動していない場合でも，中間生成物であるLaTeXソース（`dist/paper_draft.tex`）は確実に生成・検証されます．その上で，独自PDFレンダラー等による冗長なフォールバックを行わず，Docker起動を促す明確なガイダンスメッセージを出力して安全に処理を停止（Fail-Fast）します．
+> **Fail-Fast 設計**: Docker デーモンが停止している場合でも，中間生成物（LaTeXソース）は確実に生成・検証されます．独自レンダラーへのフォールバックを行わず，Docker起動を案内して安全に停止します．
 
-### 方法B: Docker Compose 直接実行
-
-Dockerコンテナ内ですべてのPandoc変換およびLaTeX組版を完結させる方法です：
-
+### 5.2 幾何学的行数バジェット監査（ADR-0012 準拠）
+学会2段組の幾何学モデル（1段27字×48行×2段＝1ページ96行，6P上限576行）に基づき，物理行数を推計して早期警告します：
 ```bash
-# 初回イメージビルド
-docker compose build pandoc
-
-# 本番原稿 (src/) のビルド
-docker compose run --rm pandoc build
-
-# サンプル原稿 (sample_src/) のビルド
-docker compose run --rm pandoc build-sample
-```
-
----
-
-## 5. ガバナンス・更新記録・バジェット監査
-
-本システムでは、人間と複数エージェントが協調して原稿の品質を担保するため、[docs/governance.md](docs/governance.md) に基づく「3層記録方式」を運用しています。
-
-### 5.1 幾何学的行数バジェット監査（ADR-0012準拠）
-
-学会2段組組版における物理的制約（1段27字×48行×2段＝1ページ96行）に基づき、本文・見出し・図表（ダミー/画像高換算）・参考文献の物理行数を推計し、6ページ制限（許容上限576行）に対する超過や過不足を早期に警告します：
-
-```bash
-# 本番原稿 (src/) の幾何学バジェット・ページ数推計監査
-uv run python scripts/audit_budget.py --target src
-
-# サンプル原稿 (sample_src/) の幾何学バジェット監査
 uv run python scripts/audit_budget.py --target sample
 ```
 
-### 5.2 文字数・学術文体・相互参照の自動監査
+### 5.3 総合論文監査スクリプト
+```bash
+# 文字数・日本語学術文体・Pandoc相互参照の総合診断
+uv run python scripts/audit_paper.py --target-dir sample_src
+```
 
-各章の文字数進捗、未解決引用（`[?]`）、未定義参照、学術禁則表現（Rule R1〜R4、禁止呼称、敬体）の混入を以下のスクリプトで即座に総合診断できます：
+---
+
+## 6. 実践Tipsとクイックコマンド集
 
 ```bash
-# Python 総合監査（クロスプラットフォーム）
-uv run python scripts/audit_paper.py
+# 1. インフラの起動と状態診断
+docker compose -f proxy/compose.yaml up -d && docker compose up -d
+uv run python scripts/check_infra.py
 
-# JSON 出力（エージェント・ツール連携用）
-uv run python scripts/audit_paper.py --json
+# 2. 執筆フェーズの切り替え (ideation: 発散 / strict: 提出前厳格)
+# MCPツール経由: pandoc_set_writing_phase(phase="strict")
+uv run python scripts/audit_paper.py --phase strict
 
-# 単体テストの実行（全121件以上）
+# 3. 自律収束ループの実行 (最大3反復)
+uv run python -m orchestrator.cli --target-dir sample_src --anchor context/anchor.json --max-iter 3 --agent-mode
+
+# 4. 単体テストスイートの実行 (全121件以上)
 uv run pytest -v
 ```
 
-### 5.3 ドキュメント体系とADR（意思決定記録）
-
-- **全体アーキテクチャ**: [docs/architecture.md](docs/architecture.md)
-- **締切ロードマップ**: [docs/roadmap.md](docs/roadmap.md)
-- **運用ガバナンス規律**: [docs/governance.md](docs/governance.md)
-- **ADR (設計意思決定記録)**: [docs/adr/README.md](docs/adr/README.md)
-  - [ADR-0012: 論文執筆期間中における既存バジェット制約コードの保持とLaTeX幾何学文字数モデルの参考値採用](docs/adr/0012-preserve-budget-constraints-and-document-latex-geometry.md)
-  - [ADR-0013: 情報処理学会(IPSJ) LaTeX自動組版パイプライン(LaTeX Migration Pipeline)の正式採用](docs/adr/0013-adopt-latex-migration-pipeline.md)
-- **変更履歴**: [CHANGELOG.md](CHANGELOG.md)
-
 ---
+
+## 7. 関連ドキュメント
+
+- **[docs/user_guide.md](docs/user_guide.md)**: 人間のための論文執筆・システム利用総合ガイド（完全版）
+- **[docs/architecture.md](docs/architecture.md)**: システムアーキテクチャ詳細設計書
+- **[docs/governance.md](docs/governance.md)**: 運用ガバナンスと記録プロトコル
+- **[docs/roadmap.md](docs/roadmap.md)**: 研究開発ロードマップ
+- **[docs/adr/](docs/adr/)**: アーキテクチャ意思決定記録（ADR）
