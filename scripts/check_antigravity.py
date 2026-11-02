@@ -28,7 +28,7 @@ if sys.platform == "win32":
 
 ROOT = Path(__file__).resolve().parent.parent
 
-# 期待されるツール一覧 (20件)
+# 期待されるツール一覧 (29件)
 EXPECTED_TOOLS = {
     "system_info",
     "bibtex_list_citations",
@@ -50,6 +50,15 @@ EXPECTED_TOOLS = {
     "anchor_generate_scaffold",
     "anchor_extract_from_proposal",
     "anchor_commit_immutable",
+    "novelty_search_candidates",
+    "novelty_assess_threats",
+    "novelty_generate_triage_report",
+    "literature_search_for_chapters",
+    "literature_resolve_bibtex",
+    "literature_stage_candidate",
+    "literature_list_candidates",
+    "literature_promote_candidates",
+    "literature_build_chapter_evidence_pack",
 }
 
 # 期待されるサブエージェント一覧 (4件)

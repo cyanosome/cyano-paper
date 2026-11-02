@@ -15,6 +15,7 @@ from services.mcp_hub.tools.pandoc_tool import PandocTool
 from services.mcp_hub.tools.patch_tool import PatchTool
 from services.mcp_hub.tools.anchor_tool import AnchorTool
 from services.mcp_hub.tools.novelty_tool import NoveltyTool
+from services.mcp_hub.tools.literature_survey_tool import LiteratureSurveyTool
 
 logger = logging.getLogger("mcp_hub.registry")
 
@@ -61,7 +62,11 @@ class ToolRegistry:
         self.register_tool(AnchorTool(self.workspace_root))
 
         # 4. 学術文献メタ検証・客観的読書トリアージツールの登録
-        self.register_tool(NoveltyTool(self.workspace_root))
+        novelty_tool = NoveltyTool(self.workspace_root)
+        self.register_tool(novelty_tool)
+
+        # 5. 第1・2章高度化向け学術文献調査・2段階BibTeXステージングツールの登録
+        self.register_tool(LiteratureSurveyTool(self.workspace_root, novelty_tool=novelty_tool))
 
     def register_tool(self, tool: BaseTool) -> None:
         """ツールインスタンスをレジストリに登録"""
