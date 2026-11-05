@@ -27,10 +27,11 @@
 | :--- | :--- | :--- | :--- |
 | **Lead Architect / Area Chair** | 親エージェント (オーケストレーター) | 統轄・裁定 | 論文骨子管理、収束ループ ($T_{\max}=3$) 統轄、異常検知時の Scope Calibration 強制裁定 |
 | **Survey Specialist** | サブエージェント (`survey_specialist`) | 完全読取専用 | `bib/references.bib` のみを用いた決定論的引用、4軸差分マトリクス検証、架空引用ゼロ |
-| **Technical Section Drafter** | サブエージェント (`section_drafter`) | `sample_src/` のみ | Mode A (数理形式化) / Mode B (実測直結・考察4部構成) の執筆、Aider SEARCH/REPLACE 差分パッチ生成 |
+| **Technical Section Drafter** | サブエージェント (`section_drafter`) | `sample_src/` のみ | Mode A (数理形式化・開発変遷SSOT準拠) / Mode B (実測直結・考察4部構成) の執筆、Aider SEARCH/REPLACE 差分パッチ生成 |
 | **Peer Reviewer & Style Guard** | サブエージェント (`peer_reviewer`) | 完全読取専用 | 三角論理突合（1章 ↔ 5章 ↔ 6章）、IPSJ/IEICE 4大基準採点、重大度付き弱点箇条書き出力 |
 
 - **サブエージェントの召喚**: 親エージェントは各工程において `invoke_subagent` を用い、必要な専門サブエージェントにタスクを委譲して結果を回収してください。
+- **実装変遷・開発履歴 SSOT 準拠**: Section Drafter (Mode A) は、第4章（システム実装）執筆時に `context/system_overview.md`（静的コード構造）だけでなく `context/implementation_history.md`（Git開発変遷）を参照し、コンポーネントが開発・拡張された論理的経緯を客観的事実に基づいて記述してください。
 
 ---
 

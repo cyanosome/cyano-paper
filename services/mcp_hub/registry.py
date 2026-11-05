@@ -10,6 +10,7 @@ from typing import Dict, List, Optional
 from mcp.server.mcpserver import MCPServer
 from services.mcp_hub.tools.base import BaseTool
 from services.mcp_hub.tools.bibtex_tool import BibTeXTool
+from services.mcp_hub.tools.git_tool import GitTool
 from services.mcp_hub.tools.metrics_tool import MetricsTool
 from services.mcp_hub.tools.pandoc_tool import PandocTool
 from services.mcp_hub.tools.patch_tool import PatchTool
@@ -67,6 +68,9 @@ class ToolRegistry:
 
         # 5. 第1・2章高度化向け学術文献調査・2段階BibTeXステージングツールの登録
         self.register_tool(LiteratureSurveyTool(self.workspace_root, novelty_tool=novelty_tool))
+
+        # 6. 実装リポジトリ (course-navigator) のローカル Git 差分・履歴照会ツールの登録
+        self.register_tool(GitTool(self.workspace_root))
 
     def register_tool(self, tool: BaseTool) -> None:
         """ツールインスタンスをレジストリに登録"""
