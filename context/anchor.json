@@ -41,13 +41,13 @@
   "contributions": [
     {
       "id": "C1",
-      "title": "履修系統図データに対するグラフ×ベクトルハイブリッド検索の技術的優位性の実証",
-      "claim_ja": "大学の公開シラバスおよび履修系統図から構築した2層知識モデルに対し，PostgreSQL（pgvector）による意味的類似度検索とNeo4jによる前提・関連トポロジー探索を統合したハイブリッド検索アーキテクチャを設計し，単一のベクトル検索やグラフ検索に対する技術的優位性を明らかにした点．",
-      "claim_en": "Designed a hybrid retrieval architecture integrating semantic vector search (PostgreSQL/pgvector) and prerequisite topology traversal (Neo4j) over a two-layer syllabus and curriculum graph model, demonstrating its technical superiority over standalone vector or graph retrieval methods.",
+      "title": "シラバス知識グラフに対する直交探索アブレーション比較枠組みの設計と実現可能性の実証",
+      "claim_ja": "大学の公開シラバスおよび公式履修系統図から構築した知識基盤に対し，非構造テキスト意味検索（PostgreSQL/pgvector）とトポロジー構造探索（Neo4j）を対比・統合する技術的比較枠組みを設計・構築し，動作実現可能性とともに，意味的適合性（Relevance）と前提順序充足性（Path Coverage）の相補的トレードオフを明らかにした点．",
+      "claim_en": "Designed and constructed an orthogonal comparative evaluation framework juxtaposing and integrating dense semantic retrieval (PostgreSQL/pgvector) and topological traversal (Neo4j) over university curriculum data, demonstrating system feasibility while illuminating the complementary trade-off between semantic relevance and prerequisite path coverage.",
       "target_section_method": "3.1, 3.2",
-      "target_section_eval": "5.2",
-      "expected_metric": "constraint_satisfaction_rate",
-      "target_baseline": "Pure Vector / Vector+Metadata / Pure Graph"
+      "target_section_eval": "5.1, 5.2",
+      "expected_metric": "tradeoff_frontier (precision_vs_path_coverage, latency)",
+      "target_baseline": "Pure Vector (PostgreSQL/pgvector) / Pure Graph (Neo4j)"
     },
     {
       "id": "C2",
