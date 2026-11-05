@@ -127,6 +127,30 @@ def postprocess_latex_content(tex: str) -> str:
 
     figure_pattern = re.compile(r'\\begin\{figure\}.*?\\end\{figure\}', re.DOTALL)
     tex = figure_pattern.sub(repl_figure, tex)
+
+    # 5. \text{...} 内の裸のアンダースコアのエスケープ
+    def repl_text_underscore(m):
+        inner = m.group(1)
+        if '_' in inner and '\\_' not in inner:
+            return r'\text{' + inner.replace('_', r'\_') + '}'
+        return m.group(0)
+    tex = re.sub(r'\\text\{([^}]+)\}', repl_text_underscore, tex)
+
+    # 4. platex が直接処理できない Unicode 特殊文字 (ローマ数字・丸数字等) のサニタイズ
+    unicode_replacements = {
+        'Ⅰ': 'I', 'Ⅱ': 'II', 'Ⅲ': 'III', 'Ⅳ': 'IV', 'Ⅴ': 'V',
+        'Ⅵ': 'VI', 'Ⅶ': 'VII', 'Ⅷ': 'VIII', 'Ⅸ': 'IX', 'Ⅹ': 'X',
+        'ⅰ': 'i', 'ⅱ': 'ii', 'ⅲ': 'iii', 'ⅳ': 'iv', 'ⅴ': 'v',
+        'ⅵ': 'vi', 'ⅶ': 'vii', 'ⅷ': 'viii', 'ⅸ': 'ix', 'ⅹ': 'x',
+        '①': '(1)', '②': '(2)', '③': '(3)', '④': '(4)', '⑤': '(5)',
+        '⑥': '(6)', '⑦': '(7)', '⑧': '(8)', '⑨': '(9)', '⑩': '(10)',
+        '⑪': '(11)', '⑫': '(12)', '⑬': '(13)', '⑭': '(14)', '⑮': '(15)',
+        '⑯': '(16)', '⑰': '(17)', '⑱': '(18)', '⑲': '(19)', '⑳': '(20)',
+    }
+    for char, rep in unicode_replacements.items():
+        if char in tex:
+            tex = tex.replace(char, rep)
+
     return tex
 
 
@@ -290,8 +314,19 @@ def compile_latex_to_pdf(tex_path: Path, workspace_root: Path | None = None) -> 
                     print(f"[build_latex] Docker compilation stdout:\n{d_res.stdout}")
                     if d_res.stderr:
                         print(f"[build_latex] Docker compilation stderr:\n{d_res.stderr}", file=sys.stderr)
+                    err_tail = (d_res.stderr or d_res.stdout or "").strip()
+                    err_lines = err_tail.splitlines()[-25:]
+                    err_summary = "\n".join(err_lines)
+                    raise RuntimeError(
+                        f"Dockerコンテナ内でのLaTeX組版コンパイルに失敗しました (Exit Code {d_res.returncode})。\n"
+                        f"【エラー詳細】\n{err_summary}\n"
+                        f"詳細は dist/{tex_path.stem}.log を確認してください。"
+                    )
+        except RuntimeError:
+            raise
         except Exception as e:
             print(f"[build_latex] Docker execution failed: {e}")
+            raise RuntimeError(f"Dockerコマンド実行中に例外が発生しました: {e}")
 
     # 3. TeX / Docker いずれも利用できない場合: 明確なエラー通知を行って停止 (Fail-Fast)
     border = "=" * 72
