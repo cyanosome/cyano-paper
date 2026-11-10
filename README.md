@@ -181,3 +181,38 @@ uv run pytest -v
 - **[docs/governance.md](docs/governance.md)**: 運用ガバナンスと記録プロトコル
 - **[docs/roadmap.md](docs/roadmap.md)**: 研究開発ロードマップ
 - **[docs/adr/](docs/adr/)**: アーキテクチャ意思決定記録（ADR）
+
+---
+
+## 8. トラブルシューティング（`rcn-mcp-hub` が Gateway Timeout になる場合）
+
+### 症状
+- Antigravity IDE で MCP サーバー `rcn-mcp-hub` の起動に失敗し，以下のエラーが表示される：
+  ```text
+  calling "initialize": rejected by transport: sending "initialize": Gateway Timeout
+  ```
+- または `uv run python scripts/check_infra.py` 実行時に，`traefik` と `cyano_mcp_hub` がどちらも `running` なのに `[FAIL] FastMCP Hub への接続に失敗しました` となる。
+
+### 原因
+別プロジェクト（例：`C:\dev\proxy\compose.yaml` 等の共通リバースプロキシ）で起動された `traefik` コンテナがホストの `80` / `443` 番ポートを占有しており，その `traefik` コンテナが本リポジトリ用の Docker ネットワーク **`rcn-edge-net` に接続されていない**ため発生する。
+
+`traefik` は Docker ソケット経由で `cyano_mcp_hub`（`/mcp` ルート）を検出するものの，`rcn-edge-net` へ到達できないため接続タイムアウト（Gateway Timeout）となる。
+
+### 対処法（他プロジェクトを止めずに即時復旧する手順・推奨）
+1. 稼働中の `traefik` コンテナを `rcn-edge-net` に接続する：
+   ```bash
+   docker network connect rcn-edge-net traefik
+   ```
+2. 疎通を確認する（`HTTP 200 OK` になれば復旧完了）：
+   ```bash
+   uv run python scripts/check_infra.py
+   ```
+3. Antigravity IDE の **Customizations** タブから `rcn-mcp-hub` を再起動（Restart）する。
+
+### 再発防止（恒久対策）
+- **共有 Traefik（例：`C:\dev\proxy\compose.yaml`）を併用している場合**：共有側の `compose.yaml` の `networks:` および `traefik` サービスの `networks:` に外部ネットワーク `rcn-edge-net`（`external: true`）を追加しておくと，プロキシ再作成時にも接続が維持される。
+- **本リポジトリ単独の Traefik へ切り替える場合**（他プロジェクトのローカルプロキシを停止してよい場合）：既存の `traefik` / `docker-socket-proxy` を停止したうえで以下を実行する：
+  ```bash
+  docker compose -f proxy/compose.yaml up -d && docker compose up -d
+  ```
+

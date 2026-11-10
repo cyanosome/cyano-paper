@@ -85,6 +85,26 @@ def get_container_status(container_name: str) -> str:
     return "not_found"
 
 
+def get_container_networks(container_name: str) -> list[str]:
+    """コンテナが接続している Docker ネットワーク名一覧を取得"""
+    try:
+        res = subprocess.run(
+            ["docker", "inspect", "-f", "{{json .NetworkSettings.Networks}}", container_name],
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            timeout=5,
+        )
+        if res.returncode == 0 and res.stdout.strip():
+            data = json.loads(res.stdout.strip())
+            if isinstance(data, dict):
+                return list(data.keys())
+    except Exception:
+        pass
+    return []
+
+
 def print_startup_guidance() -> None:
     border = "=" * 72
     print(border, file=sys.stderr)
@@ -124,11 +144,18 @@ def check_infrastructure(auto_start: bool = False) -> bool:
         print("=" * 72)
         return True
 
+    traefik_networks = get_container_networks("traefik") if traefik_status == "running" else []
+    missing_rcn_net = traefik_status == "running" and "rcn-edge-net" not in traefik_networks
+
     if auto_start:
         print("[INFO] --start オプションが指定されたため、コンテナの起動を試行します...")
         try:
-            subprocess.run(["docker", "compose", "-f", "proxy/compose.yaml", "up", "-d"], cwd=str(ROOT), check=True)
-            subprocess.run(["docker", "compose", "up", "-d"], cwd=str(ROOT), check=True)
+            if missing_rcn_net:
+                print("[INFO] traefik コンテナを rcn-edge-net へ接続します...")
+                subprocess.run(["docker", "network", "connect", "rcn-edge-net", "traefik"], check=True)
+            else:
+                subprocess.run(["docker", "compose", "-f", "proxy/compose.yaml", "up", "-d"], cwd=str(ROOT), check=True)
+                subprocess.run(["docker", "compose", "up", "-d"], cwd=str(ROOT), check=True)
             # 再度ヘルスチェック
             import time
             time.sleep(3)
@@ -140,7 +167,17 @@ def check_infrastructure(auto_start: bool = False) -> bool:
             print(f"[FAIL] 自動起動に失敗しました: {e}", file=sys.stderr)
 
     print("[FAIL] FastMCP Hub への接続に失敗しました。")
-    print_startup_guidance()
+    if missing_rcn_net:
+        print(
+            "[DIAG] traefik コンテナがネットワーク 'rcn-edge-net' に接続されていません "
+            f"(現在の接続先: {traefik_networks})。\n"
+            "       別プロジェクトの共有 Traefik が起動している場合にこの現象が発生します。\n"
+            "       以下を実行して traefik を rcn-edge-net に接続してください:\n\n"
+            "         docker network connect rcn-edge-net traefik\n",
+            file=sys.stderr,
+        )
+    else:
+        print_startup_guidance()
     return False
 
 
