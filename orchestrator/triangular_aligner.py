@@ -128,30 +128,47 @@ class TriangularAligner:
         try:
             conn = sqlite3.connect(f"file:{self.db_path}?mode=ro", uri=True)
             cursor = conn.cursor()
-            # benchmark_results テーブルのデータ存在確認
-            cursor.execute("SELECT count(*) FROM benchmark_results")
-            count = cursor.fetchone()[0]
-            if count == 0:
-                conn.close()
-                return False
 
-            # 列名一覧を取得
-            cursor.execute("PRAGMA table_info(benchmark_results)")
-            db_cols = {col[1].lower() for col in cursor.fetchall()}
-            conn.close()
+            cursor.execute("SELECT name FROM sqlite_master WHERE type='table';")
+            tables = {row[0] for row in cursor.fetchall()}
 
             metric_norm = expected_metric.strip().lower()
+            db_cols: set[str] = set()
+            has_rows = False
+
+            # Phase 2 正規テーブルの優先検査
+            for p2_table in ("phase2_pareto_results", "phase2_category_results"):
+                if p2_table in tables:
+                    cursor.execute(f"SELECT count(*) FROM {p2_table}")
+                    if cursor.fetchone()[0] > 0:
+                        has_rows = True
+                    cursor.execute(f"PRAGMA table_info({p2_table})")
+                    db_cols |= {col[1].lower() for col in cursor.fetchall()}
+
+            # レガシー単体テスト DB 向け benchmark_results 検査
+            if not has_rows and "benchmark_results" in tables:
+                cursor.execute("SELECT count(*) FROM benchmark_results")
+                if cursor.fetchone()[0] > 0:
+                    has_rows = True
+                cursor.execute("PRAGMA table_info(benchmark_results)")
+                db_cols |= {col[1].lower() for col in cursor.fetchall()}
+
+            conn.close()
+
+            if not has_rows:
+                return False
+
             if metric_norm in db_cols or metric_norm in self.METRIC_ALIASES:
                 return True
 
-            # 既知のメトリック対応マッピング (ADR-0008)
+            # 既知のメトリック対応マッピング (ADR-0008 / Phase 2)
             metric_col_map = {
-                "latency_reduction_ratio": "avg_latency_sec",
-                "pruned_nodes_count": "api_calls",
-                "constraint_satisfaction_rate": "feasibility_rate",
-                "relevance_score": "relevance_score",
+                "latency_reduction_ratio": ("avg_latency_sec", "latency_med_ms"),
+                "pruned_nodes_count": ("api_calls",),
+                "constraint_satisfaction_rate": ("feasibility_rate", "prereq_satisfaction_rate"),
+                "relevance_score": ("relevance_score", "semantic_relevance_ndcg10", "ndcg_at_10"),
             }
-            if metric_norm in metric_col_map and metric_col_map[metric_norm] in db_cols:
+            if metric_norm in metric_col_map and any(col in db_cols for col in metric_col_map[metric_norm]):
                 return True
 
             return False

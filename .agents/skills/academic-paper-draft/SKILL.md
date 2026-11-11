@@ -31,8 +31,8 @@ description: >-
 3. **実装分離**: 第4章において、全体アーキテクチャ・入出力仕様・使用言語・MCP/Agent 連携・生成モデル等の具体的実装を記述する（結果数値は第5章へ分離）。
 
 ### Mode B: 評価実験と考察 (第5章)
-1. **実測値の取得**: `query_experiment_metrics` または `get_experiment_summary` を実行し、SQLite から正確な数値を抽出する。
-2. **数値クレーム突合**: `verify_claim_metric` で本文中の記述値と実測値が合致していることを検証する。
+1. **実測値の取得**: `metrics_get_experiment_summary` または `metrics_query_readonly` を実行し、`config/target_conf.yaml` が指すアクティブ実験（`exp_phase2_db_eval`）の `phase2_pareto_results`・`phase2_category_results` から正確な数値を抽出する（旧 `benchmark_results` 等は遮断）。
+2. **数値クレーム突合**: `metrics_verify_claim_value` で本文中の記述値と実測値が合致していることを検証する（カテゴリ別指標の検証時は `category_id="Cat1"~"Cat4"` を指定すること）。
 3. **考察4部構成の展開**:
    - (a) 優位性と要因分析 (第3章のメカニズムと紐付け)
    - (b) トレードオフ分析 (レイテンシ、メモリ、APIコスト等の代償)

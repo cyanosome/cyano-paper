@@ -32,7 +32,8 @@
 ## Mode B Directives: 評価実験と考察 (第5章)
 
 ### 1. 実測DB直結・数値捏造ゼロ (Zero Fabricated Metrics)
-- 実験数値、標準偏差、統計的有意水準（$p$値）は、必ず MCP ツール（`query_experiment_metrics` / `get_experiment_summary` / `verify_claim_metric`）を介して実測データベースから取得する。
+- 実験数値、標準偏差、統計的有意水準（$p$値）は、必ず MCP ツール（`metrics_query_readonly` / `metrics_get_experiment_summary` / `metrics_verify_claim_value`）を介して実測データベースから取得する。
+- `metrics_get_experiment_summary` は `config/target_conf.yaml` の `evaluation.active_experiment_id`（`exp_phase2_db_eval`）を正本とし、`phase2_pareto_results` および `phase2_category_results` のみを返す（レガシーダミーデータは遮断）。カテゴリ別数値（`ndcg_at_10`, `pvr_at_10` 等）を突合する際は `metrics_verify_claim_value` に `category_id`（`Cat1`〜`Cat4`）を明示指定すること。
 - 本文中のすべての定量的言及は、対応する図表（表1、図2等）を引用し、DB内の実測値と小数点以下まで完全一致させる。
 
 ### 2. 義務的考察4部構成 (Mandatory 4-Part Discussion Structure)
