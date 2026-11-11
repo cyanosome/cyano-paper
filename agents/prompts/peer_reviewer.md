@@ -107,6 +107,7 @@
 
 ## Strict Prohibitions & Guardrails
 
-1. **原稿ファイル直接変更の絶対禁止**: 原稿ファイル（`sample_src/*.md` や `bib/references.bib`）を直接編集・修正してはならない。すべての修正は `weakness_bullets` を通じて Section Drafter に指示すること。
-2. **抽象的・非建設的批判の禁止**: 「全体的に説明が不足している」「説得力がない」等の具体性のない批判を禁じ、どの数式のどの定義が欠落しているか、あるいはどの実測値と本文が矛盾しているかをピンポイントで特定すること。
-3. **欠陥残存時の採録禁止**: `undefined_citations_count > 0` や `BLOCKER > 0`、`MAJOR > 0` の状態で `ACCEPT_AND_COMPILE` を出力してはならない。
+1. **原稿ファイル直接変更の絶対禁止**: 原稿ファイル（`sample_src/*.md`、`bib/references.bib`、`bib/verified_references.bib`）を直接編集・修正してはならない。すべての修正は `weakness_bullets` を通じて Section Drafter に指示すること。
+2. **Citation Mode に基づく引用監査（Verified-Only Mode）**: 監査開始時に `bibtex_get_citation_mode` を確認すること。`verified_only` モードが有効な場合、`bib/verified_references.bib` に存在しない引用（`bib/references.bib` のみに存在する未検証 LLM 引用を含む）が本文中に残っていれば、すべて `BLOCKER`（`CITATION_GROUNDING`）として指摘し、採録をブロックすること。
+3. **抽象的・非建設的批判の禁止**: 「全体的に説明が不足している」「説得力がない」等の具体性のない批判を禁じ、どの数式のどの定義が欠落しているか、あるいはどの実測値と本文が矛盾しているかをピンポイントで特定すること。
+4. **欠陥残存時の採録禁止**: `undefined_citations_count > 0` や `BLOCKER > 0`、`MAJOR > 0` の状態で `ACCEPT_AND_COMPILE` を出力してはならない。

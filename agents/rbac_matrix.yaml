@@ -1,210 +1,239 @@
-# agents/rbac_matrix.yaml
-# RBAC 宣言的権限マトリクス (Role-Based Access Control Matrix)
-# 仕様準拠: ADR-0005 (4-Agent役割分離アーキテクチャ) および Phase 5 実装計画
-
-version: "1.0.0"
+version: 1.0.0
 roles:
   survey_specialist:
-    name: "Survey & Citation Specialist"
+    name: Survey & Citation Specialist
     read_only: true
     can_apply_patches: false
     allowed_tools:
-      - "search_bibtex"
-      - "get_bibtex_entry"
-      - "verify_citations"
-      - "list_citations"
-      - "bibtex_search_citations"
-      - "bibtex_get_citation"
-      - "bibtex_validate_citations_in_text"
-      - "bibtex_list_citations"
-      - "anchor_validate_draft"
-      - "novelty_search_candidates"
-      - "novelty_assess_threats"
-      - "novelty_generate_triage_report"
-      - "literature_search_for_chapters"
-      - "literature_resolve_bibtex"
-      - "literature_stage_candidate"
-      - "literature_list_candidates"
-      - "literature_build_chapter_evidence_pack"
-      - "system_info"
+    - search_bibtex
+    - get_bibtex_entry
+    - verify_citations
+    - list_citations
+    - bibtex_search_citations
+    - bibtex_get_citation
+    - bibtex_validate_citations_in_text
+    - bibtex_list_citations
+    - anchor_validate_draft
+    - novelty_search_candidates
+    - novelty_assess_threats
+    - novelty_generate_triage_report
+    - literature_search_for_chapters
+    - literature_resolve_bibtex
+    - literature_stage_candidate
+    - literature_list_candidates
+    - literature_build_chapter_evidence_pack
+    - system_info
+    - bibtex_get_citation_mode
+    - bibtex_generate_citation_report
+    - git_list_branches
+    - git_inspect_diff
+    - git_show_commit
+    - git_inspect_file_at_commit
+    - git_search_commits
     denied_tools:
-      - "apply_patch"
-      - "rollback_patch"
-      - "query_experiment_metrics"
-      - "patch_apply_search_replace"
-      - "patch_rollback_last"
-      - "metrics_query_readonly"
-      - "pandoc_build_draft"
-      - "build_paper_word"
-      - "anchor_commit_immutable"
-      - "anchor_generate_scaffold"
-      - "anchor_extract_from_proposal"
-      - "literature_promote_candidates"
+    - apply_patch
+    - rollback_patch
+    - query_experiment_metrics
+    - patch_apply_search_replace
+    - patch_rollback_last
+    - metrics_query_readonly
+    - pandoc_build_draft
+    - build_paper_word
+    - anchor_commit_immutable
+    - anchor_generate_scaffold
+    - anchor_extract_from_proposal
+    - literature_promote_candidates
+    - bibtex_set_citation_mode
     allowed_write_paths: []
     forbidden_paths:
-      - "src/**"
-      - "external/**"
-      - "sample_src/**"
-      - "context/schema/**"
-
+    - src/**
+    - external/**
+    - sample_src/**
+    - context/schema/**
+    - bib/verified_references.bib
   section_drafter:
-    name: "Section Drafter"
+    name: Section Drafter
     read_only: false
     can_apply_patches: true
     allowed_tools:
-      - "query_experiment_metrics"
-      - "get_experiment_summary"
-      - "verify_claim_metric"
-      - "metrics_query_readonly"
-      - "metrics_get_experiment_summary"
-      - "metrics_verify_claim_value"
-      - "search_bibtex"
-      - "get_bibtex_entry"
-      - "list_citations"
-      - "bibtex_search_citations"
-      - "bibtex_get_citation"
-      - "bibtex_list_citations"
-      - "estimate_page_budget"
-      - "inspect_draft"
-      - "pandoc_check_page_budget"
-      - "pandoc_inspect_draft"
-      - "preview_patch"
-      - "apply_patch"
-      - "patch_preview"
-      - "patch_apply_search_replace"
-      - "anchor_validate_draft"
-      - "literature_list_candidates"
-      - "literature_build_chapter_evidence_pack"
-      - "system_info"
+    - query_experiment_metrics
+    - get_experiment_summary
+    - verify_claim_metric
+    - metrics_query_readonly
+    - metrics_get_experiment_summary
+    - metrics_verify_claim_value
+    - search_bibtex
+    - get_bibtex_entry
+    - list_citations
+    - bibtex_search_citations
+    - bibtex_get_citation
+    - bibtex_list_citations
+    - estimate_page_budget
+    - inspect_draft
+    - pandoc_check_page_budget
+    - pandoc_inspect_draft
+    - preview_patch
+    - apply_patch
+    - patch_preview
+    - patch_apply_search_replace
+    - anchor_validate_draft
+    - literature_list_candidates
+    - literature_build_chapter_evidence_pack
+    - system_info
+    - bibtex_get_citation_mode
+    - bibtex_generate_citation_report
+    - git_list_branches
+    - git_inspect_diff
+    - git_show_commit
+    - git_inspect_file_at_commit
+    - git_search_commits
     denied_tools:
-      - "rollback_patch"
-      - "patch_rollback_last"
-      - "build_paper_word"
-      - "pandoc_build_draft"
-      - "anchor_commit_immutable"
-      - "anchor_generate_scaffold"
-      - "anchor_extract_from_proposal"
-      - "novelty_search_candidates"
-      - "novelty_assess_threats"
-      - "novelty_generate_triage_report"
-      - "literature_search_for_chapters"
-      - "literature_resolve_bibtex"
-      - "literature_stage_candidate"
-      - "literature_promote_candidates"
+    - rollback_patch
+    - patch_rollback_last
+    - build_paper_word
+    - pandoc_build_draft
+    - anchor_commit_immutable
+    - anchor_generate_scaffold
+    - anchor_extract_from_proposal
+    - novelty_search_candidates
+    - novelty_assess_threats
+    - novelty_generate_triage_report
+    - literature_search_for_chapters
+    - literature_resolve_bibtex
+    - literature_stage_candidate
+    - literature_promote_candidates
+    - bibtex_set_citation_mode
     allowed_write_paths:
-      - "sample_src/0[1-6]_*.md"
-      - "dist/**"
+    - sample_src/0[1-6]_*.md
+    - dist/**
     forbidden_paths:
-      - "src/**"
-      - "external/**"
-      - "context/schema/**"
-      - "bib/references.bib"
-
+    - src/**
+    - external/**
+    - context/schema/**
+    - bib/references.bib
+    - bib/verified_references.bib
   peer_reviewer:
-    name: "Peer Reviewer & Style Guard"
+    name: Peer Reviewer & Style Guard
     read_only: true
     can_apply_patches: false
     allowed_tools:
-      - "verify_citations"
-      - "bibtex_validate_citations_in_text"
-      - "search_bibtex"
-      - "bibtex_search_citations"
-      - "get_bibtex_entry"
-      - "bibtex_get_citation"
-      - "list_citations"
-      - "bibtex_list_citations"
-      - "query_experiment_metrics"
-      - "metrics_query_readonly"
-      - "get_experiment_summary"
-      - "metrics_get_experiment_summary"
-      - "verify_claim_metric"
-      - "metrics_verify_claim_value"
-      - "estimate_page_budget"
-      - "inspect_draft"
-      - "pandoc_check_page_budget"
-      - "pandoc_inspect_draft"
-      - "anchor_validate_draft"
-      - "novelty_assess_threats"
-      - "novelty_generate_triage_report"
-      - "literature_list_candidates"
-      - "literature_build_chapter_evidence_pack"
-      - "system_info"
+    - verify_citations
+    - bibtex_validate_citations_in_text
+    - search_bibtex
+    - bibtex_search_citations
+    - get_bibtex_entry
+    - bibtex_get_citation
+    - list_citations
+    - bibtex_list_citations
+    - query_experiment_metrics
+    - metrics_query_readonly
+    - get_experiment_summary
+    - metrics_get_experiment_summary
+    - verify_claim_metric
+    - metrics_verify_claim_value
+    - estimate_page_budget
+    - inspect_draft
+    - pandoc_check_page_budget
+    - pandoc_inspect_draft
+    - anchor_validate_draft
+    - novelty_assess_threats
+    - novelty_generate_triage_report
+    - literature_list_candidates
+    - literature_build_chapter_evidence_pack
+    - system_info
+    - bibtex_get_citation_mode
+    - bibtex_generate_citation_report
+    - git_list_branches
+    - git_inspect_diff
+    - git_show_commit
+    - git_inspect_file_at_commit
+    - git_search_commits
     denied_tools:
-      - "apply_patch"
-      - "patch_apply_search_replace"
-      - "rollback_patch"
-      - "patch_rollback_last"
-      - "build_paper_word"
-      - "pandoc_build_draft"
-      - "anchor_commit_immutable"
-      - "anchor_generate_scaffold"
-      - "anchor_extract_from_proposal"
-      - "novelty_search_candidates"
-      - "literature_search_for_chapters"
-      - "literature_resolve_bibtex"
-      - "literature_stage_candidate"
-      - "literature_promote_candidates"
+    - apply_patch
+    - patch_apply_search_replace
+    - rollback_patch
+    - patch_rollback_last
+    - build_paper_word
+    - pandoc_build_draft
+    - anchor_commit_immutable
+    - anchor_generate_scaffold
+    - anchor_extract_from_proposal
+    - novelty_search_candidates
+    - literature_search_for_chapters
+    - literature_resolve_bibtex
+    - literature_stage_candidate
+    - literature_promote_candidates
+    - bibtex_set_citation_mode
     allowed_write_paths:
-      - "reviews/**"
-      - "dist/**"
+    - reviews/**
+    - dist/**
     forbidden_paths:
-      - "src/**"
-      - "external/**"
-      - "sample_src/**"
-
+    - src/**
+    - external/**
+    - sample_src/**
+    - bib/verified_references.bib
   area_chair:
-    name: "Lead Architect / Area Chair"
+    name: Lead Architect / Area Chair
     read_only: false
     can_apply_patches: true
     allowed_tools:
-      - "search_bibtex"
-      - "get_bibtex_entry"
-      - "verify_citations"
-      - "list_citations"
-      - "bibtex_search_citations"
-      - "bibtex_get_citation"
-      - "bibtex_validate_citations_in_text"
-      - "bibtex_list_citations"
-      - "query_experiment_metrics"
-      - "get_experiment_summary"
-      - "verify_claim_metric"
-      - "metrics_query_readonly"
-      - "metrics_get_experiment_summary"
-      - "metrics_verify_claim_value"
-      - "estimate_page_budget"
-      - "inspect_draft"
-      - "build_paper_word"
-      - "pandoc_check_page_budget"
-      - "pandoc_inspect_draft"
-      - "pandoc_build_draft"
-      - "preview_patch"
-      - "apply_patch"
-      - "rollback_patch"
-      - "patch_preview"
-      - "patch_apply_search_replace"
-      - "patch_rollback_last"
-      - "anchor_validate_draft"
-      - "anchor_generate_scaffold"
-      - "anchor_extract_from_proposal"
-      - "anchor_commit_immutable"
-      - "novelty_search_candidates"
-      - "novelty_assess_threats"
-      - "novelty_generate_triage_report"
-      - "literature_search_for_chapters"
-      - "literature_resolve_bibtex"
-      - "literature_stage_candidate"
-      - "literature_list_candidates"
-      - "literature_promote_candidates"
-      - "literature_build_chapter_evidence_pack"
-      - "system_info"
+    - search_bibtex
+    - get_bibtex_entry
+    - verify_citations
+    - list_citations
+    - bibtex_search_citations
+    - bibtex_get_citation
+    - bibtex_validate_citations_in_text
+    - bibtex_list_citations
+    - query_experiment_metrics
+    - get_experiment_summary
+    - verify_claim_metric
+    - metrics_query_readonly
+    - metrics_get_experiment_summary
+    - metrics_verify_claim_value
+    - estimate_page_budget
+    - inspect_draft
+    - build_paper_word
+    - pandoc_check_page_budget
+    - pandoc_inspect_draft
+    - pandoc_build_draft
+    - preview_patch
+    - apply_patch
+    - rollback_patch
+    - patch_preview
+    - patch_apply_search_replace
+    - patch_rollback_last
+    - anchor_validate_draft
+    - anchor_generate_scaffold
+    - anchor_extract_from_proposal
+    - anchor_commit_immutable
+    - novelty_search_candidates
+    - novelty_assess_threats
+    - novelty_generate_triage_report
+    - literature_search_for_chapters
+    - literature_resolve_bibtex
+    - literature_stage_candidate
+    - literature_list_candidates
+    - literature_promote_candidates
+    - literature_build_chapter_evidence_pack
+    - system_info
+    - bibtex_get_citation_mode
+    - bibtex_generate_citation_report
+    - git_list_branches
+    - git_inspect_diff
+    - git_show_commit
+    - git_inspect_file_at_commit
+    - git_search_commits
+    - bibtex_set_citation_mode
     denied_tools: []
     allowed_write_paths:
-      - "sample_src/**"
-      - "context/anchor*.json"
-      - "context/anchor.json"
-      - "context/anchor.sample.json"
-      - "dist/**"
-      - "reviews/**"
+    - sample_src/**
+    - context/anchor*.json
+    - context/anchor.json
+    - context/anchor.sample.json
+    - dist/**
+    - reviews/**
     forbidden_paths:
-      - "src/**"
-      - "external/**"
+    - src/**
+    - external/**
+    - bib/verified_references.bib

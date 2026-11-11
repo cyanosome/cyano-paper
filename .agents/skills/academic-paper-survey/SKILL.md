@@ -21,7 +21,13 @@ description: >-
 - `literature_promote_candidates`: [Stage 2 / Area Chair 専用] 承認された候補キーを重複検査付きで `bib/references.bib` へ昇格
 - `literature_build_chapter_evidence_pack`: 第1・2章執筆用の原文アブストラクト付き Verbatim Evidence Pack (`EV-001`...) を生成
 - `novelty_search_candidates` / `novelty_assess_threats` / `novelty_generate_triage_report`: 敵対的新規性監査（Novelty Radar）
-- `bibtex_search_citations` / `bibtex_get_citation` / `bibtex_validate_citations_in_text` / `bibtex_list_citations`: ローカル `bib/references.bib` の検索・実在突合
+- `bibtex_search_citations` / `bibtex_get_citation` / `bibtex_validate_citations_in_text` / `bibtex_list_citations`: 現在の Citation Mode に応じたローカル BibTeX の検索・実在突合
+- `bibtex_get_citation_mode` / `bibtex_set_citation_mode` / `bibtex_generate_citation_report`: Citation Mode (`llm_assisted` / `verified_only`) の確認・切替（Area Chair 専用）、および引用文脈監査レポート生成
+
+## Citation Mode ガバナンス (Verified-Only Agent Mode)
+1. **作業前チェック**: `bibtex_get_citation_mode` で現在のモードを確認する。
+2. **`llm_assisted` モード**: 日常の探索執筆用。`bib/candidates.bib` へのステージングおよび `bib/references.bib` への昇格・引用が可能。
+3. **`verified_only` モード（Verified-Only Mode）**: **人間が承認した `bib/verified_references.bib` のみ** を引用許可ソースとする。新規外部文献の昇格・未承認文献の引用は厳禁。人間による裏取りには `bibtex_generate_citation_report`（および人間専用 CLI `scripts/verify_citations.py`）を利用する。
 
 ## 実行ワークフロー（2段階ステージング & 引用ハルシネーション0%）
 

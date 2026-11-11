@@ -39,11 +39,16 @@ class PatchTool(BaseTool):
             "適用直後の Git 自動コミットおよび失敗時の自動ロールバック (git revert) を提供する。"
         )
 
-    def _resolve_safe_path(self, relative_path: str) -> Path:
+    def _resolve_safe_path(self, relative_path: str, for_write: bool = False) -> Path:
         target_path = (self.workspace_root / relative_path).resolve()
+        ws_root = self.workspace_root.resolve()
         # ワークスペース外へのディレクトリトラバーサルを防御
-        if not target_path.is_relative_to(self.workspace_root.resolve()):
+        if not target_path.is_relative_to(ws_root):
             raise ValueError(f"不正なファイルパスです (ワークスペース外へのアクセス): {relative_path}")
+        if for_write:
+            rel_posix = target_path.relative_to(ws_root).as_posix().lower()
+            if rel_posix == "src" or rel_posix.startswith("src/") or rel_posix == "external" or rel_posix.startswith("external/") or rel_posix == "bib/verified_references.bib":
+                raise ValueError(f"保護対象パスへのパッチ適用は禁止されています: {relative_path}")
         return target_path
 
     def _should_auto_commit(self) -> bool:
@@ -112,7 +117,7 @@ class PatchTool(BaseTool):
         auto_commit: Optional[bool] = None,
     ) -> Dict[str, Any]:
         try:
-            target = self._resolve_safe_path(file_path)
+            target = self._resolve_safe_path(file_path, for_write=True)
             if not target.exists():
                 return {
                     "applied": False,

@@ -195,6 +195,23 @@ class RBACEnforcer:
 
         return False
 
+    def _assert_not_protected_path(self, rel_path: str, raw_path: Union[str, Path]) -> None:
+        """保護対象パス (src/, external/, bib/verified_references.bib) への書き込みを遮断する"""
+        parts = [part.lower() for part in Path(rel_path).parts]
+        rel_posix = rel_path.lower().lstrip("./")
+        if (parts and parts[0] == "src") or rel_posix == "src" or rel_posix.startswith("src/"):
+            raise ProtectedPathViolationError(
+                f"本番原稿ディレクトリ 'src/' への書き込みは全ロールで永久に禁止されています: {raw_path}"
+            )
+        if (parts and parts[0] == "external") or rel_posix == "external" or rel_posix.startswith("external/"):
+            raise ProtectedPathViolationError(
+                f"保護ディレクトリ 'external/' への書き込みは全ロールで永久に禁止されています: {raw_path}"
+            )
+        if rel_posix == "bib/verified_references.bib":
+            raise ProtectedPathViolationError(
+                f"人間検証済み文献SSOT 'bib/verified_references.bib' への書き込みは全ロールで永久に禁止されています: {raw_path}"
+            )
+
     def check_path_permission(
         self,
         role: str,
@@ -203,7 +220,7 @@ class RBACEnforcer:
         raise_on_violation: bool = False,
     ) -> bool:
         """指定ロールによる対象パスへのアクセス権限を判定する。
-        is_write=True の場合、'src/' 配下への書き込みは常に ProtectedPathViolationError を送出する。
+        is_write=True の場合、'src/' 配下等への書き込みは常に ProtectedPathViolationError を送出する。
         """
         role_cfg = self._get_role_config(role)
         rel_path = self._normalize_rel_path(path)
@@ -218,17 +235,8 @@ class RBACEnforcer:
             return True
 
         # 書込アクセス (is_write=True)
-        # 1. 本番原稿 'src/' および外部実装資産 'external/' 保護ガードレール (全ロール例外なく拒絶)
-        parts = [part.lower() for part in Path(rel_path).parts]
-        rel_posix = rel_path.lower()
-        if (parts and parts[0] == "src") or rel_posix == "src" or rel_posix.startswith("src/"):
-            raise ProtectedPathViolationError(
-                f"本番原稿ディレクトリ 'src/' への書き込みは全ロールで永久に禁止されています: {path}"
-            )
-        if (parts and parts[0] == "external") or rel_posix == "external" or rel_posix.startswith("external/"):
-            raise ProtectedPathViolationError(
-                f"保護ディレクトリ 'external/' への書き込みは全ロールで永久に禁止されています: {path}"
-            )
+        # 1. 保護対象パスガードレール (全ロール例外なく拒絶)
+        self._assert_not_protected_path(rel_path, path)
 
         # 2. forbidden_paths によるブラックリスト照合
         forbidden_patterns = role_cfg.get("forbidden_paths", [])
@@ -283,19 +291,10 @@ class RBACEnforcer:
             if not target_file or not str(target_file).strip():
                 raise RBACPermissionError(f"ツール '{tool_name}' には対象ファイルパス引数の指定が必須です。")
 
-        # 1. 書込系ツールにおける保護ディレクトリ ('src/', 'external/') ガードレール最優先検査
+        # 1. 書込系ツールにおける保護パス ('src/', 'external/', 'bib/verified_references.bib') ガードレール最優先検査
         if is_write_tool and target_file:
             rel_path = self._normalize_rel_path(target_file)
-            parts = [part.lower() for part in Path(rel_path).parts]
-            rel_posix = rel_path.lower()
-            if (parts and parts[0] == "src") or rel_posix == "src" or rel_posix.startswith("src/"):
-                raise ProtectedPathViolationError(
-                    f"本番原稿ディレクトリ 'src/' への書き込みは全ロールで永久に禁止されています: {target_file}"
-                )
-            if (parts and parts[0] == "external") or rel_posix == "external" or rel_posix.startswith("external/"):
-                raise ProtectedPathViolationError(
-                    f"保護ディレクトリ 'external/' への書き込みは全ロールで永久に禁止されています: {target_file}"
-                )
+            self._assert_not_protected_path(rel_path, target_file)
 
         # 2. ツール実行権限の照合
         if not self.check_tool_permission(role, tool_name):

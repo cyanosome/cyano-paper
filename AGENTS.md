@@ -64,8 +64,8 @@
 
 ## 5. 原稿保護ガードレールと Git コミット方針
 
-1. **本番原稿 `src/` の絶対保護**:
-   - `src/` へのファイル直接書き込み・パッチ適用は物理的に遮断されています（`ProtectedPathViolationError`）。
+1. **本番原稿 `src/` および人間検証済み BibTeX の絶対保護**:
+   - `src/` および `bib/verified_references.bib` へのファイル直接書き込み・パッチ適用は物理的に遮断されています（`ProtectedPathViolationError`）。
    - すべての自律執筆・実験・改稿は `sample_src/` に対して行います。
 2. **Git コミット・プッシュ方針**:
    - **リモートへの `git push` は永久に禁止**（ユーザー自身が行います）。
@@ -81,3 +81,18 @@
    - AIエージェントが第0章をわざわざ書き直したり、再生成・リライトすることは禁止します。
 3. **アブストラクトの方向性を前提とした本文執筆**:
    - 論文の本文（第1章「はじめに」から第6章「むすび」まで）は、この確定版アブストラクトが示す研究の方向性（「公開シラバスと履修系統図の知識グラフ構築」「LLM対話による履修探索システム試作」「グラフ構造が科目選択に与える影響のプロトタイプ試用・インタビュー調査」）を絶対的前提として記述・監査・収束してください。
+
+---
+
+## 7. 2層 BibTeX ガバナンスと Verified-Only Agent Mode
+
+1. **文献ファイルの責務分離**:
+   - **`bib/references.bib`**: 日常執筆・LLM 探索用の作業プール（`llm_assisted` モード時に参照）。
+   - **`bib/verified_references.bib`**: 研究者（人間）が一次文献と引用文脈を直接確認・承認した真の文献 SSOT（AI 書き込み・昇格禁止）。
+2. **引用検証モード (`citation_mode`)**:
+   - **`llm_assisted`（デフォルト）**: 普段のドラフト執筆用。`bib/references.bib` からの引用と `candidates.bib` からの昇格を許可。
+   - **`verified_only`（Verified-Only Agent Mode）**: 人間検証済みの `bib/verified_references.bib` のみを引用許可ソースとしてロック。未承認文献が本文に残存すると `BLOCKER` 欠陥となる。
+   - モード確認・切替には MCP ツール `bibtex_get_citation_mode()` / `bibtex_set_citation_mode(mode="verified_only")`（Area Chair 専用）を使用する。
+3. **引用文脈監査と人間承認フロー**:
+   - MCP ツール `bibtex_generate_citation_report`（または `scripts/audit_citations_report.py`）で「各引用論文が本文のどこでどう引用されているか」のレポート（`reports/citation_audit_report.md`）を出力する。
+   - 人間はレポートを精読し、CLI ツール `scripts/verify_citations.py --approve <key>`（または `--interactive`）を用いて `bib/verified_references.bib` へ承認昇格する。

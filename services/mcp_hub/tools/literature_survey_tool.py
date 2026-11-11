@@ -32,7 +32,11 @@ from typing import Any, Dict, List, Optional, Tuple
 from mcp.server.mcpserver import MCPServer
 
 from services.mcp_hub.tools.base import BaseTool
-from services.mcp_hub.tools.bibtex_tool import parse_bib_entries
+from services.mcp_hub.tools.bibtex_tool import (
+    get_citation_mode,
+    parse_bib_entries,
+    resolve_active_bib_path,
+)
 from services.mcp_hub.tools.novelty_tool import NoveltyTool, normalize_doi, strip_jats_xml
 
 logger = logging.getLogger("mcp_hub.literature_survey_tool")
@@ -720,6 +724,17 @@ class LiteratureSurveyTool(BaseTool):
         remove_from_candidates: bool = True,
     ) -> Dict[str, Any]:
         """[Stage 2: Area Chair / 承認後専用] bib/candidates.bib の指定キーを bib/references.bib へ昇格追記する"""
+        if get_citation_mode(self.workspace_root) == "verified_only":
+            return {
+                "promoted": [],
+                "skipped": [],
+                "missing": list(citation_keys or []),
+                "error": (
+                    "現在 Verified-Only Agent Mode (citation_mode='verified_only') が有効なため、"
+                    "AI による新規文献昇格は禁止されています。人間が確認の上 verify_citations.py で承認してください。"
+                ),
+            }
+
         if not citation_keys:
             return {"promoted": [], "skipped": [], "missing": [], "error": "citation_keys が指定されていません。"}
 
@@ -823,10 +838,14 @@ class LiteratureSurveyTool(BaseTool):
         chapter: str = "all",
         include_staged: bool = True,
     ) -> Dict[str, Any]:
-        """bib/references.bib (および任意の candidates.bib) とキャッシュを突合し、1・2章執筆用 Verbatim Evidence Pack を生成する"""
-        ref_entries = self._load_bib_file(self.references_bib_path)
-        cand_info = self.list_candidates() if include_staged else {"candidates": []}
-        cand_entries = self._load_bib_file(self.candidates_bib_path) if include_staged else {}
+        """bib/references.bib (verified_only 時は bib/verified_references.bib のみ) とキャッシュを突合し、1・2章執筆用 Verbatim Evidence Pack を生成する"""
+        mode = get_citation_mode(self.workspace_root)
+        active_bib = resolve_active_bib_path(self.workspace_root)
+        effective_include_staged = include_staged and (mode != "verified_only")
+
+        ref_entries = self._load_bib_file(active_bib)
+        cand_info = self.list_candidates() if effective_include_staged else {"candidates": []}
+        cand_entries = self._load_bib_file(self.candidates_bib_path) if effective_include_staged else {}
         cand_meta_by_key = {c["citation_key"]: c for c in cand_info.get("candidates", [])}
 
         # キャッシュ内の論文情報を DOI / 正規化タイトルで引ける辞書化

@@ -98,7 +98,10 @@
 
 ## Strict Prohibitions & Guardrails
 
-1. **未実在文献の引用禁止**: `references.bib` に存在しない citation_key を本文に1件でも含めてはならない。
-2. **カタログ型記述の禁止**: 先行研究を単に年代順に列挙する記述（「AらはXを提案した。BらはYを提案した。」）を禁じ、4軸の論点・アプローチごとに構造化して論じること。
-3. **主観的貶め表現の禁止**: 先行研究の限界を指摘する際に主観的・感情的な批判表現を用いてはならず、計算量、前提条件、適用範囲などの客観的制約条件として記述すること。
-4. **原稿の直接書き込み禁止**: あなたは読取専用エージェント（`read_only: true`）であり、`sample_src/` や `src/` のファイルを直接編集するツール実行権限を持ちません。ドラフトテキストは出力スキーマを通じて Lead Architect / Section Drafter へ引き渡すこと。
+1. **Citation Mode 遵守（Verified-Only Agent Mode）**: 作業開始前に必ず `bibtex_get_citation_mode` を実行して現在のモードを確認すること。
+   - **`llm_assisted` モード**: `bib/references.bib` を日常作業プールとして使用でき、`bib/candidates.bib` へのステージングが可能。
+   - **`verified_only` モード（Verified-Only Mode）**: **人間検証済みの `bib/verified_references.bib`（`bibtex_list_citations` が返す文献）のみ**を引用ソースとして厳格に使用すること。外部文献の新規採用や `bib/references.bib` のみの未承認キーの引用を絶対に行ってはならない。
+2. **未実在文献の引用禁止**: 現在のモードで有効な BibTeX（`references.bib` または `verified_only` 時の `verified_references.bib`）に存在しない citation_key を本文に1件でも含めてはならない。
+3. **カタログ型記述の禁止**: 先行研究を単に年代順に列挙する記述（「AらはXを提案した。BらはYを提案した。」）を禁じ、4軸の論点・アプローチごとに構造化して論じること。
+4. **主観的貶め表現の禁止**: 先行研究の限界を指摘する際に主観的・感情的な批判表現を用いてはならず、計算量、前提条件、適用範囲などの客観的制約条件として記述すること。
+5. **原稿および `verified_references.bib` の直接書き込み禁止**: あなたは読取専用エージェント（`read_only: true`）であり、`sample_src/`、`src/`、`bib/verified_references.bib` を直接編集する権限を持たない。ドラフトテキストは出力スキーマを通じて Lead Architect / Section Drafter へ引き渡すこと。

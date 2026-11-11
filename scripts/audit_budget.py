@@ -14,6 +14,8 @@ import argparse
 import re
 from pathlib import Path
 
+from services.mcp_hub.tools.bibtex_tool import resolve_active_bib_path
+
 
 def audit_budget(target_dir: str = "sample_src") -> dict:
     workspace_root = Path.cwd()
@@ -33,8 +35,8 @@ def audit_budget(target_dir: str = "sample_src") -> dict:
     subsec_count = 0
     bib_count = 0
 
-    # bib ファイルの確認
-    bib_path = workspace_root / "bib" / "references.bib"
+    # bib ファイルの確認 (citation_mode に連動)
+    bib_path = resolve_active_bib_path(workspace_root)
     if bib_path.exists():
         bib_text = bib_path.read_text(encoding="utf-8")
         bib_count = len(re.findall(r"@\w+\{", bib_text))

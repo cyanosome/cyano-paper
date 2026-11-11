@@ -142,14 +142,15 @@ class PaperAuditor:
         self,
         repo_root: Path,
         target_dir: str = "src",
-        bib_file: str = "bib/references.bib",
+        bib_file: str | None = None,
         config_file: str = "config/target_conf.yaml",
         anchor_file: str | None = None,
         phase: str | None = None,
+        citation_mode: str | None = None,
     ):
         self.repo_root = repo_root
         self.target_dir = repo_root / target_dir
-        self.bib_path = repo_root / bib_file
+        self._explicit_bib_file = bib_file
         self.config_path = repo_root / config_file
 
         # アンカーファイルの解決 (指定があれば優先、無ければ本番時は anchor.json -> anchor.sample.json を探索)
@@ -169,7 +170,15 @@ class PaperAuditor:
 
         self.chapters = DEFAULT_CHAPTERS
         self.phase = phase
+        self.citation_mode = citation_mode
         self.load_config()
+
+        if self._explicit_bib_file:
+            self.bib_path = repo_root / self._explicit_bib_file
+        elif self.citation_mode == "verified_only":
+            self.bib_path = repo_root / "bib" / "verified_references.bib"
+        else:
+            self.bib_path = repo_root / "bib" / "references.bib"
 
         self.findings: list[Finding] = []
         self.chapter_stats: list[dict[str, Any]] = []
@@ -189,6 +198,8 @@ class PaperAuditor:
         if not self.config_path.exists() or yaml is None:
             if self.phase is None:
                 self.phase = "ideation"
+            if self.citation_mode is None:
+                self.citation_mode = "llm_assisted"
             return
         try:
             with open(self.config_path, encoding="utf-8") as f:
@@ -197,12 +208,19 @@ class PaperAuditor:
                 fc = data.get("format_constraints", {})
                 if self.phase is None:
                     self.phase = fc.get("writing_phase", "ideation")
+                if self.citation_mode is None:
+                    self.citation_mode = fc.get("citation_mode", "llm_assisted")
         except Exception:
             if self.phase is None:
                 self.phase = "ideation"
+            if self.citation_mode is None:
+                self.citation_mode = "llm_assisted"
         if self.phase is None:
             self.phase = "ideation"
+        if self.citation_mode is None:
+            self.citation_mode = "llm_assisted"
         self.phase = str(self.phase).lower().strip()
+        self.citation_mode = str(self.citation_mode).lower().strip()
 
     def load_bibliography(self) -> None:
         """bib/references.bib から定義済み引用キーを抽出"""
@@ -348,6 +366,8 @@ class PaperAuditor:
                     key_match = re.search(r"@?([a-zA-Z0-9_\-\:\.]+)", part_clean)
                     if key_match:
                         k = key_match.group(1)
+                        if k.lower().startswith(("fig:", "tbl:", "eq:", "lst:", "sec:")):
+                            continue
                         if k not in self.used_bib_keys:
                             self.used_bib_keys[k] = []
                         self.used_bib_keys[k].append((str(rel_path), idx))
@@ -403,16 +423,23 @@ class PaperAuditor:
     def audit_citations(self) -> None:
         """引用キーの実在性照合 (ADR-0006)"""
         # 未解決引用 (K_missing = K_used - K_bib)
+        bib_rel = str(self.bib_path.relative_to(self.repo_root).as_posix())
         for used_key, occurrences in self.used_bib_keys.items():
             if used_key not in self.defined_bib_keys:
+                msg = (
+                    f"引用キー '[@{used_key}]' は人間検証済み '{bib_rel}' に存在しません (verified_only モード)。"
+                    "一次文献を確認のうえ verify_citations.py で承認するか、本文から除去してください。"
+                    if self.citation_mode == "verified_only"
+                    else f"未定義の文献引用キー '[@{used_key}]' が使用されています。{bib_rel} にエントリを追加してください。"
+                )
                 for file, line in occurrences:
                     self.findings.append(
                         Finding(
                             severity="BLOCKER",
-                            category="未解決引用 [?]",
+                            category="未検証引用 (Verified-Only)" if self.citation_mode == "verified_only" else "未解決引用 [?]",
                             file=file,
                             line=line,
-                            message=f"未定義の文献引用キー '[@{used_key}]' が使用されています。bib/references.bib にエントリを追加してください。",
+                            message=msg,
                             snippet=f"[@{used_key}]",
                         )
                     )
@@ -424,9 +451,9 @@ class PaperAuditor:
                 Finding(
                     severity="INFO",
                     category="未使用文献",
-                    file=str(self.bib_path.relative_to(self.repo_root)),
+                    file=bib_rel,
                     line=None,
-                    message=f"文献キー '{k}' は bib/references.bib に定義されていますが、本文中で一度も引用されていません。",
+                    message=f"文献キー '{k}' は {bib_rel} に定義されていますが、本文中で一度も引用されていません。",
                 )
             )
 
@@ -640,10 +667,11 @@ def main() -> int:
 
     parser = argparse.ArgumentParser(description="学術論文バジェット・禁則表現・引用突合 総合監査スクリプト")
     parser.add_argument("--target-dir", default="src", help="検査対象の原稿ディレクトリ (デフォルト: src)")
-    parser.add_argument("--bib-file", default="bib/references.bib", help="BibTeX文献ファイルパス")
+    parser.add_argument("--bib-file", default=None, help="BibTeX文献ファイルパス (未指定時は citation_mode に応じて自動選択)")
     parser.add_argument("--config-file", default="config/target_conf.yaml", help="ターゲット設定ファイルパス")
     parser.add_argument("--anchor-file", default=None, help="不変コアアンカーJSONファイルパス (デフォルト: context/anchor.sample.json)")
     parser.add_argument("--phase", choices=["ideation", "strict"], default=None, help="執筆フェーズ (ideation: アイデア優先・バジェット減点なし / strict: 6P厳格バジェット収束)")
+    parser.add_argument("--citation-mode", choices=["llm_assisted", "verified_only"], default=None, help="引用検証モード")
     parser.add_argument("--json", action="store_true", help="JSON形式で出力する")
     parser.add_argument("--strict", action="store_true", help="警告（MAJOR/MINOR）も異常終了対象とする")
 
@@ -659,6 +687,7 @@ def main() -> int:
         config_file=args.config_file,
         anchor_file=args.anchor_file,
         phase=args.phase,
+        citation_mode=args.citation_mode,
     )
 
     auditor.run_audit()
