@@ -20,6 +20,13 @@ import sys
 import re
 from pathlib import Path
 
+repo_root = Path(__file__).resolve().parent.parent
+if str(repo_root) not in sys.path:
+    sys.path.insert(0, str(repo_root))
+
+from scripts.render_mermaid import preprocess_markdown_files
+from services.mcp_hub.tools.bibtex_tool import resolve_active_bib_path
+
 
 def get_workspace_root() -> Path:
     return Path(__file__).resolve().parent.parent
@@ -186,12 +193,18 @@ def build_intermediate_latex(target: str = "paper", workspace_root: Path | None 
         if not f.exists():
             raise FileNotFoundError(f"Source markdown not found: {f}")
 
+    # 古い前処理済みディレクトリがあれば削除して最新状態を担保
+    preproc_dir = dist_dir / f".preprocessed_{target}"
+    if preproc_dir.exists():
+        shutil.rmtree(preproc_dir, ignore_errors=True)
+    files = preprocess_markdown_files(files, workspace_root=root, temp_dir=preproc_dir)
+
     template_path = root / "templates" / "ipsj_template.latex"
     if not template_path.exists():
         raise FileNotFoundError(f"LaTeX template not found: {template_path}")
 
     crossref_config = root / "config" / "crossref_config.yaml"
-    bib_file = root / "bib" / "references.bib"
+    bib_file = resolve_active_bib_path(root)
 
     env = os.environ.copy()
     local_app_pandoc_dir = os.path.expandvars(r"%LOCALAPPDATA%\Pandoc")

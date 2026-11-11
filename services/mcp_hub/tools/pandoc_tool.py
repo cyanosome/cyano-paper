@@ -167,12 +167,18 @@ class PandocTool(BaseTool):
                     if m:
                         cleaned = m.group(1)
 
-                pure_chars = len(re.sub(r"\s+", "", cleaned))
+                # Mermaid ブロックの図カウントと本文文字数からの除外
+                mermaid_blocks = re.findall(r"```mermaid(?:\s*\{([^}]*)\})?[ \t]*\r?\n[\s\S]*?\r?\n```", cleaned)
+                mermaid_figs = len(mermaid_blocks)
+                wide_mermaid_figs = sum(1 for attr in mermaid_blocks if ".wide" in attr)
+                cleaned_for_chars = re.sub(r"```mermaid[\s\S]*?```", "", cleaned)
+
+                pure_chars = len(re.sub(r"\s+", "", cleaned_for_chars))
                 lines = len(cleaned.splitlines())
 
                 # ラベルカウント
-                figs = len(re.findall(r"!\[.*?\]\(.*?\)\{#[^}]*\}", cleaned))
-                wide_figs = len(re.findall(r"!\[.*?\]\(.*?\)\{#[^}]*\.wide[^}]*\}", cleaned))
+                figs = len(re.findall(r"!\[.*?\]\(.*?\)\{#[^}]*\}", cleaned_for_chars)) + mermaid_figs
+                wide_figs = len(re.findall(r"!\[.*?\]\(.*?\)\{#[^}]*\.wide[^}]*\}", cleaned_for_chars)) + wide_mermaid_figs
                 figs_std = figs - wide_figs
 
                 tbls = len(re.findall(r"Table:.*?\{#[^}]*\}", cleaned))
@@ -204,8 +210,9 @@ class PandocTool(BaseTool):
                     }
                 )
 
-            # 文献数
-            bib_path = self.workspace_root / "bib" / "references.bib"
+            # 文献数 (citation_mode に連動)
+            from services.mcp_hub.tools.bibtex_tool import resolve_active_bib_path
+            bib_path = resolve_active_bib_path(self.workspace_root)
             bib_count = len(re.findall(r"@\w+\{", bib_path.read_text(encoding="utf-8"))) if bib_path.exists() else 14
 
             # ADR-0012 幾何学物理行数モデル (1行26文字、段落末尾空き率約12%考慮 → 実効約22.9文字/行)

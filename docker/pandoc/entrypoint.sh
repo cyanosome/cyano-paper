@@ -11,6 +11,14 @@ compile_latex() {
   local target_name="$1" # paper_draft or sample_draft
   echo "[pandoc-container] LaTeX 組版コンパイルを開始します: dist/${target_name}.tex -> dist/${target_name}.pdf"
   
+  # Mermaid キャッシュ画像が存在する場合、platex + dvipdfmx 用に BoundingBox (.xbb) を生成
+  if ls /workspace/assets/mermaid_cache/*.png >/dev/null 2>&1; then
+    extractbb /workspace/assets/mermaid_cache/*.png >/dev/null 2>&1 || true
+  fi
+  if ls /workspace/assets/*.png >/dev/null 2>&1; then
+    extractbb /workspace/assets/*.png >/dev/null 2>&1 || true
+  fi
+
   cd dist
   
   # 情報処理学会 ipsj.cls (v4.1) は platex (JY1/JT1) を前提としているため platex / pbibtex を使用
@@ -52,14 +60,24 @@ compile_latex() {
 case "$1" in
   build)
     echo "[pandoc-container] 本番原稿 (src/) の LaTeX Migration ビルドを開始します..."
+    BIB_FILE="bib/references.bib"
+    if [ -f "config/target_conf.yaml" ] && grep -qE "citation_mode:[[:space:]]*['\"]?verified_only" config/target_conf.yaml; then
+      BIB_FILE="bib/verified_references.bib"
+    fi
+    target_src_dir="src"
+    if [ -d "dist/.preprocessed_paper" ] && [ -f "dist/.preprocessed_paper/00_abstract.md" ]; then
+      echo "[pandoc-container] Mermaid 前処理済み一時ファイルを検出: dist/.preprocessed_paper"
+      target_src_dir="dist/.preprocessed_paper"
+    fi
+
     SRC_FILES=(
-      "src/00_abstract.md"
-      "src/01_introduction.md"
-      "src/02_related_work.md"
-      "src/03_proposed_method.md"
-      "src/04_implementation.md"
-      "src/05_evaluation.md"
-      "src/06_conclusion.md"
+      "${target_src_dir}/00_abstract.md"
+      "${target_src_dir}/01_introduction.md"
+      "${target_src_dir}/02_related_work.md"
+      "${target_src_dir}/03_proposed_method.md"
+      "${target_src_dir}/04_implementation.md"
+      "${target_src_dir}/05_evaluation.md"
+      "${target_src_dir}/06_conclusion.md"
     )
 
     # 1. 中間 LaTeX 生成
@@ -71,7 +89,7 @@ case "$1" in
       --template="templates/ipsj_template.latex" \
       --filter=pandoc-crossref \
       -M crossrefYaml="config/crossref_config.yaml" \
-      --bibliography="bib/references.bib"
+      --bibliography="${BIB_FILE}"
     
     # 2段組学会仕様最適化 (longtable -> table*)
     python3 -c "from scripts.build_latex import postprocess_latex_file; postprocess_latex_file('dist/paper_draft.tex')"
@@ -83,14 +101,24 @@ case "$1" in
 
   build-sample)
     echo "[pandoc-container] サンプル原稿 (sample_src/) の LaTeX Migration ビルドを開始します..."
+    BIB_FILE="bib/references.bib"
+    if [ -f "config/target_conf.yaml" ] && grep -qE "citation_mode:[[:space:]]*['\"]?verified_only" config/target_conf.yaml; then
+      BIB_FILE="bib/verified_references.bib"
+    fi
+    target_src_dir="sample_src"
+    if [ -d "dist/.preprocessed_sample" ] && [ -f "dist/.preprocessed_sample/00_abstract.md" ]; then
+      echo "[pandoc-container] Mermaid 前処理済み一時ファイルを検出: dist/.preprocessed_sample"
+      target_src_dir="dist/.preprocessed_sample"
+    fi
+
     SAMPLE_FILES=(
-      "sample_src/00_abstract.md"
-      "sample_src/01_introduction.md"
-      "sample_src/02_related_work.md"
-      "sample_src/03_proposed_method.md"
-      "sample_src/04_implementation.md"
-      "sample_src/05_evaluation.md"
-      "sample_src/06_conclusion.md"
+      "${target_src_dir}/00_abstract.md"
+      "${target_src_dir}/01_introduction.md"
+      "${target_src_dir}/02_related_work.md"
+      "${target_src_dir}/03_proposed_method.md"
+      "${target_src_dir}/04_implementation.md"
+      "${target_src_dir}/05_evaluation.md"
+      "${target_src_dir}/06_conclusion.md"
     )
 
     # 1. 中間 LaTeX 生成
@@ -102,7 +130,7 @@ case "$1" in
       --template="templates/ipsj_template.latex" \
       --filter=pandoc-crossref \
       -M crossrefYaml="config/crossref_config.yaml" \
-      --bibliography="bib/references.bib"
+      --bibliography="${BIB_FILE}"
 
     # 2段組学会仕様最適化 (longtable -> table*)
     python3 -c "from scripts.build_latex import postprocess_latex_file; postprocess_latex_file('dist/sample_draft.tex')"

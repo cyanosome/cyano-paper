@@ -14,13 +14,15 @@ if str(repo_root) not in sys.path:
     sys.path.insert(0, str(repo_root))
 
 from scripts.postprocess_docx import postprocess_docx
+from scripts.render_mermaid import preprocess_markdown_files
+from services.mcp_hub.tools.bibtex_tool import resolve_active_bib_path
 
 
 def build_paper(
     src_dir: str = "src",
     output_docx: str = "dist/paper_draft.docx",
     ref_docx: str = "templates/ipsj_sig.docx",
-    bib_file: str = "bib/references.bib",
+    bib_file: str | None = None,
     csl_file: str = "bib/ipsj.csl",
     crossref_yaml: str = "config/crossref_config.yaml",
 ) -> int:
@@ -48,11 +50,17 @@ def build_paper(
         "06_conclusion.md",
     ]
 
-    input_paths = [str(repo_root / src_dir / f) for f in src_files]
-    for p in input_paths:
-        if not Path(p).exists():
+    input_path_objs = [repo_root / src_dir / f for f in src_files]
+    for p in input_path_objs:
+        if not p.exists():
             print(f"[build_paper] Error: source file not found: {p}", file=sys.stderr)
             return 1
+
+    preproc_dir = dist_dir / f".preprocessed_docx_{Path(src_dir).name}"
+    if preproc_dir.exists():
+        shutil.rmtree(preproc_dir, ignore_errors=True)
+    processed_objs = preprocess_markdown_files(input_path_objs, workspace_root=repo_root, temp_dir=preproc_dir)
+    input_paths = [str(p) for p in processed_objs]
 
     output_path = repo_root / output_docx
     cmd = [
@@ -73,9 +81,10 @@ def build_paper(
             "-M", "codeBlockCaptions=true",
         ])
 
+    active_bib = (repo_root / bib_file) if bib_file else resolve_active_bib_path(repo_root)
     cmd.extend([
         "--citeproc",
-        f"--bibliography={repo_root / bib_file}",
+        f"--bibliography={active_bib}",
         f"--csl={repo_root / csl_file}",
     ])
 

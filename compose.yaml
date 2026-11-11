@@ -9,6 +9,16 @@ services:
       - ./docker/pandoc/entrypoint.sh:/usr/local/bin/entrypoint.sh:ro
     working_dir: /workspace
 
+  mermaid:
+    build:
+      context: .
+      dockerfile: docker/mermaid/Dockerfile
+    container_name: cyano_mermaid
+    profiles: ["tools"]
+    volumes:
+      - .:/workspace
+    working_dir: /workspace
+
   mcp-hub:
     build:
       context: .
