@@ -1,8 +1,9 @@
 # Course Navigator システム実装概要 (Single Source of Architecture & Code)
 
 > [!IMPORTANT]
-> 本ドキュメントは、隣接リポジトリ `external/course-navigator` に存在する実際の実装コード、
-> DBスキーマ、Cypherクエリ、FastAPIエンドポイント、Agentワークフローを自動インデックス化したものである（Milestone 6.2.1 準拠）。
+> 本ドキュメントは、実装リポジトリ `C:\dev\course-navigator` の実際の実装コード、
+> DBスキーマ、Cypherクエリ、FastAPIエンドポイント、Frontend（React 19）コンポーネント、
+> および Ingestion パイプラインを構造化した最新の単一真実源（SSOT）である。
 > 論文執筆エージェント（特に第3章・第4章を担当する `section_drafter`）は、推測を排して本仕様に完全に準拠して記述すること。
 
 ---
@@ -10,156 +11,155 @@
 ## 1. 全体インフラ・コンテナ構成 (`compose.yaml`)
 
 本システムは Docker Compose によりマイクロサービス化されており、リバースプロキシ `Traefik v3.6` 配下の `gateway` 外部ネットワークで相互接続される。
+全サービスはコンテナ間内部通信および Traefik 経由で透過的にルーティングされる。
 
 | サービス名 | コンテナイメージ / ベース | ホスト/内部ポート | 主な役割 | Traefik ルーティング |
 | :--- | :--- | :--- | :--- | :--- |
 | **`proxy`** | `traefik:v3.6` | `80`, `443`, `8080` | L7リバースプロキシ / 自動TLS / エントリポイント | `Host(${DOMAIN})` |
-| **`frontend`** | Node.js (Vite + React 19) | `5173` | 学生用対話UI / 時間割ビュー / 知識グラフ可視化 | `Host(${DOMAIN})` |
-| **`backend`** | Python 3.14 (`uv`) | `8000` | FastAPI / Hybrid GraphRAG / Agent 探索 | `PathPrefix(/api)` (StripPrefix) |
-| **`postgres`** | PostgreSQL 18 (`pgvector/pgvector:pg18`) | `5432` | シラバス正本マスター (SSOT) / テキスト埋め込み (HNSW) | 内部接続専用 |
-| **`neo4j`** | `neo4j:5.x` + APOC | `7474` (HTTP), `7687` (Bolt) | 履修系統図 (トポロジー) / 前提関係・関連グラフ | `PathPrefix(/browser)` |
-| **`ingestion`** | Python 3.14 (`uv`) | - (CLI / Batch) | シラバスPDF/Webフェッチ・LLM構造化・グラフ登録 | - |
+| **`frontend`** | Node.js (Vite + React 19) | `5173` | 学生用対話UI / 診断UI / 履修台帳・制約チェック / 時間割 | `Host(${DOMAIN})` |
+| **`backend`** | Python 3.14 (`uv`) | `8000` | FastAPI / Cypher 3モード検索 / LLM Agent / Dual-prefix | `PathPrefix(/api)` および直下 |
+| **`postgres`** | PostgreSQL 18 (`pgvector/pgvector:pg18`) | `5432` | シラバス正本マスター (SSOT) / テキスト埋め込み (HNSW) | 内部接続専用 (`coursenavigator`) |
+| **`neo4j`** | `neo4j:5.26-community` + APOC | `7474` (HTTP), `7687` (Bolt) | 履修系統図 (トポロジー) / 前提DAG / SIMILAR_TO | `PathPrefix(/browser)` |
+| **`ingestion`** | Python 3.14 (`uv`) | - (CLI / Batch) | 関西大シラバス抽出・Gemini埋め込み・グラフ登録 | 独立パイプライン |
 
 ---
 
 ## 2. データベース層の設計と多層モデル
 
 ### 2.1 PostgreSQL (Truth of Data: SSOT & pgvector)
-- **データベースバージョン**: PostgreSQL 18 with `pgvector` extension (`01_enable_pgvector.sql`)
-- **役割**: シラバス本文、単位数、開講期、担当教員、および `course_embeddings` (HNSWインデックスによるコサイン類似度探索) を一元管理。
+- **データベースバージョン**: PostgreSQL 18 with `pgvector` extension
+- **役割**: シラバス本文、単位数、開講期、担当教員、履修要件区分、および `course_embeddings` (HNSWインデックスによるコサイン類似度探索) を一元管理する単一真実源。
 - **主テーブル構造**:
-  - `courses`: `id`, `code`, `title`, `credits`, `term`, `instructor`, `overview`, `objectives`, `prerequisites_text`
-  - `course_embeddings`: `course_id` (FK), `embedding` (VECTOR, $d=1536$), `model_name`
+  - `courses`: `id` (SERIAL / UUID), `syllabus_id` (VARCHAR(20), 関西大キー), `course_code`, `title`, `credits`, `term` (開講学期), `year_range` (配当年次), `instructor`, `overview`, `objectives`, `prerequisites_text`
+  - `course_requirements`: `syllabus_id` (FK), `requirement_category` (卒業要件区分), `credit_category`
+  - `eval_kansai_embeddings`: `syllabus_id` (PRIMARY KEY REFERENCES courses), `embedding` (VECTOR, $d=768$, `gemini-embedding-001`), `text_sha256`, `model`
+  - **HNSW インデックス**: `idx_eval_kansai_embeddings_hnsw` on `eval_kansai_embeddings USING hnsw (embedding vector_cosine_ops) WITH (m = 16, ef_construction = 64)`
 
 ### 2.2 Neo4j 知識グラフ (Curriculum Topology & APOC)
-- **グラフモデル定義**:
-  - **ノードラベル**: `(:Course)`, `(:Topic)`, `(:Field)`
+- **グラフモデル定義 (関西大学 環境都市工学部 1,029 科目モデル)**:
+  - **ノードラベル**:
+    - `(:Course)`: 1,029 件（`syllabus_id`, `course_code`, `title`, `credits`, `semester`, `embedding`）
+    - `(:CourseGroup)`: 18 件（履修要覧上の公式科目群：応用化学工学系、材料エネルギー系、共通教養等）
+    - `(:RequirementCategory)`: 履修要覧に基づく卒業要件区分ノード
   - **エッジ種別**:
-    - `(:Course)-[:REQUIRES]->(:Course)`: 履修系統図に基づく前提・後続履修制約 ($E_{\text{pre}}$)
-    - `(:Course)-[:RELATED_TO]->(:Course)`: シラバス概要に基づく概念的関連エッジ ($E_{\text{rel}}$)
-    - `(:Course)-[:COVERS]->(:Topic)`: 科目がカバーする知識トピック
-- **主要 Cypher クエリ (抜粋)**:
-```cypher
-// [1] 多段前提科目チェーン探索 (get_prerequisite_chain, max_hops=3)
-MATCH (start:Course {code: $code})
-MATCH path = (start)-[:REQUIRES_PREREQUISITE*1..3]->(prereq:Course)
-WITH prereq, min(length(path)) AS hops, collect(relationships(path))[0] AS rels
-RETURN prereq.code AS code, prereq.title AS title, hops ORDER BY hops DESC, code ASC
-```
-
-```cypher
-// [2] 共通トピックによる関連科目探索 (get_related_by_topic)
-MATCH (start:Course {code: $code})-[:COVERS_TOPIC]->(t:Topic)<-[:COVERS_TOPIC]-(other:Course)
-WHERE other.code <> $code
-WITH other, collect(DISTINCT t.name) AS shared_topics
-RETURN other.code AS code, other.title AS title, shared_topics, size(shared_topics) AS shared_count
-ORDER BY shared_count DESC, code ASC LIMIT $limit
-```
+    - `(:Course)-[:REQUIRES_PREREQUISITE]->(:Course)`: 直接前提条件エッジ（3種・直接依存）
+    - `(:CourseGroup)-[:PREREQUISITE_FOR]->(:CourseGroup)`: 履修系統図に基づく科目群間前提 DAG エッジ（22本）
+    - `(:Course)-[:BELONGS_TO_GROUP]->(:CourseGroup)`: 科目と履修系統図科目群との所属エッジ（65本）
+    - `(:Course)-[:CLASSIFIED_AS]->(:RequirementCategory)`: 卒業要件区分エッジ（136本）
+    - `(:Course)-[:SIMILAR_TO {score}]->(:Course)`: 埋め込みコサイン類似度 $\ge 0.70$ に基づく事前計算類似エッジ（5,145本）
+- **ベクトルインデックス**: `course_embedding_index` on `Course(embedding)` (768次元, Cosine)
+- **全文検索インデックス**: `eval_kansai_fulltext` on `Course(title, overview, objectives)` (analyzer: `cjk`)
 
 ---
 
-## 3. バックエンド API & Agent アーキテクチャ (`backend/`)
+## 3. バックエンド API & Cypher 3モード検索 (`backend/`)
 
-### 3.1 ルーターおよびエンドポイント一覧
+### 3.1 ルーターおよびエンドポイント構成 (Dual-prefix 登録)
+FastAPI アプリケーション（`backend/src/api/main.py`）は、Traefik 環境（`/api` を剥離）および Vite プロキシ環境（`/api` を付与）の双方に対応するため、全ルーターを直接パスおよび `/api` プレフィックスの双方に登録している。
 
-| カテゴリ | メソッド | パス | 関数名 | 概要 |
-| :--- | :--- | :--- | :--- | :--- |
-| `agent` | **`POST`** | `/test/agent` | `test_agent_query` | ハイブリッド履修探索エージェントの実行 (`static` / `mcp` ルート切替) |
-| `integrated` | **`POST`** | `/test/integrated` | `test_integrated_insert` | PostgreSQL 正本および Neo4j 知識グラフへの同一 UUID 一括登録 |
-| `integrated` | **`GET`** | `/test/integrated` | `test_integrated_search` | PostgreSQL と Neo4j を跨ぐ統合検索 |
-| `neo4j` | **`POST`** | `/test/neo4j` | `test_neo4j_insert` | Neo4j 科目ノードおよび前提エッジの登録 |
-| `neo4j` | **`GET`** | `/test/neo4j` | `test_neo4j_search` | Neo4j トポロジー検索 |
-| `postgres` | **`POST`** | `/test/postgres` | `test_postgres_insert` | PostgreSQL シラバスおよび埋め込みベクトルの登録 |
-| `postgres` | **`GET`** | `/test/postgres` | `test_postgres_search` | PostgreSQL キーワード・ベクトル検索 |
+| ルーター | プレフィックス | 主なエンドポイント | 役割 |
+| :--- | :--- | :--- | :--- |
+| **`navi`** | `/navi` | `POST /navi/search`<br>`GET /navi/department`<br>`GET /navi/courses/{id}` | フロントエンド NaviApp 向け集約 API（科目一覧・詳細・系統図展開） |
+| **`search`** | `/search` | `POST /search/hybrid`<br>`POST /search/similarity`<br>`POST /search/graph` | Cypher 3モード検索（Hybrid / Similarity / Pure Graph）の実行口 |
+| **`diagnose`** | `/diagnose` | `POST /diagnose/quiz`<br>`POST /diagnose/plan` | 診断アンケート回答に基づく 1年春〜3年秋の推奨履修プラン自動生成 |
+| **`assist`** | `/assist` | `POST /assist/ask`<br>`POST /assist/plan_refine` | LLM アシスタント（自然言語対話検索およびプラン微修正、MCPツール連携） |
+| **`research`** | `/research` | `POST /research/events`<br>`GET /research/variants` | 被験者実験・ログ収集 API（イベント追跡・A/B 画面変種制御） |
+| **`catalog`** | `/catalog` | `GET /catalog/courses`<br>`GET /catalog/groups` | カタログ参照・科目群一覧 API |
+| **`agent`** | `/agent` | `POST /agent/query` | LangGraph / MCP 協調探索エージェント |
+| **`postgres`** | `/postgres` | `GET /postgres/search` | PostgreSQL 側キーワード・ベクトル検索 |
+| **`neo4j`** | `/neo4j` | `GET /neo4j/search` | Neo4j 側トポロジー検索 |
+| **`integrated`**| `/integrated` | `GET /integrated/search` | PostgreSQL × Neo4j 統合クロス検索 |
 
-### 3.2 2-Phase ハイブリッド探索アルゴリズム (`backend/src/agent/`)
+### 3.2 Cypher 3モード検索リポジトリ (`cypher_search_repo.py`)
 
-学生の自然言語入力 $q$ に対し、以下の 2段階（2-Phase）で履修パスを自律導出する：
+`backend/src/course_core/repositories/cypher_search_repo.py` は、以下の 3 つの直交探索モードを提供する：
+
+#### [Mode A] Hybrid GraphRAG (`_QUERY_HYBRID_TEMPLATE`)
+ベクトル類似度検索で起点ノード（シード）を特定し、1 クエリ内で前提依存関係（1..$h$ ホップ）および卒業要件区分を結合展開する。
+```cypher
+CALL db.index.vector.queryNodes('course_embedding_index', $candidate_limit, $query_embedding)
+YIELD node AS seed, score
+WITH coalesce(seed.course_code, seed.code, elementId(seed)) AS course_code, seed, score
+ORDER BY score DESC
+WITH course_code, head(collect(seed)) AS seed, max(score) AS score
+ORDER BY score DESC LIMIT $top_k
+OPTIONAL MATCH path = (seed)-[:REQUIRES_PREREQUISITE*1..{max_depth}]->(prereq:Course)
+OPTIONAL MATCH (seed)-[:CLASSIFIED_AS]->(req:RequirementCategory)
+WITH seed, score,
+     collect(DISTINCT req.name) AS req_names,
+     collect(DISTINCT {
+         code: coalesce(prereq.course_code, prereq.code, ''),
+         title: coalesce(prereq.title, prereq.name, ''),
+         credits: prereq.credits,
+         term: coalesce(prereq.semester, ''),
+         depth: length(path)
+     }) AS raw_prereqs
+RETURN coalesce(seed.course_code, seed.code, '') AS code,
+       coalesce(seed.title, seed.name, '') AS title,
+       seed.credits AS credits,
+       coalesce(seed.semester, '') AS term,
+       score, prerequisites
+ORDER BY score DESC;
+```
+
+#### [Mode B] Similarity / Vector Edge Search (`_QUERY_SIMILARITY_TEMPLATE`)
+指定されたシード科目から `SIMILAR_TO` エッジ（コサイン類似度 $\ge 0.70$）をトラバースし、類似科目の前提ツリーおよび要件区分を取得する。
+
+#### [Mode C] Pure Graph Search (`_QUERY_PURE_GRAPH_TEMPLATE`)
+ベクトルを用いず、科目名・シラバスコードの完全一致または CJK 全文検索からシードを抽出し、純粋なトポロジー探索（`[:REQUIRES_PREREQUISITE*1..{max_depth}]`）を展開する。
+
+---
+
+## 4. フロントエンド UI アーキテクチャ (`frontend/`)
+
+React 19 + TypeScript + Vite で構築され、コンペティション（U-a: 「左で作り、右で確かめる」）を経て採用された UX 設計に基づく。
 
 ```mermaid
-flowchart TD
-    Input["学生クエリ q<br/>（例: 自然言語処理の基礎を学びたい）"] --> Phase1["Phase 1: 意味的シード科目探索<br/>PostgreSQL + pgvector (ANN コサイン類似度)"]
-    Phase1 --> SeedCourses["起点（シード）科目集合 C_seed<br/>（上位 K 件の候補科目）"]
-    SeedCourses --> Phase2["Phase 2: トポロジートラバース & 制約充足<br/>Neo4j Cypher (REQUIRES / RELATED_TO)"]
-    Phase2 --> Prune["未履修前提科目の充足・履修順序ソート (拓撲的ソート)"]
-    Prune --> GroundedResponse["根拠付き履修提案パス P(c_target)<br/>（シラバス直接引用 Evidence 添付）"]
+flowchart LR
+    subgraph LeftPane["左ペイン: プラン構築・対話 (Creator)"]
+        Diagnose["診断画面 (DiagnoseScreen)<br/>興味・学習スタイル・不安分野"]
+        Plan["学期別プランエディタ (PlanScreen)<br/>1年春〜3年秋の履修枠"]
+        Timetable["時間割グリッド (TimetableGrid)<br/>曜日・時限の配当・空き時間"]
+        AiRefine["AI 微修正対話 (PlanAi)<br/>自然言語での制約修正依頼"]
+    end
+
+    subgraph RightPane["右ペイン: リアルタイム検証 (Validator)"]
+        Ledger["履修台帳 (Ledger)<br/>卒業要件・区分別単位集計"]
+        Status["制約チェックパネル (StatusPanel)<br/>・単位数上限 (credits)<br/>・時間割重複 (no_overlap)<br/>・空き時間制約 (free_slot)<br/>・系統図基幹保持 (group_count)"]
+    end
+
+    Diagnose --> Plan
+    Plan <--> Ledger & Status
+    AiRefine --> Plan
 ```
 
-1. **Phase 1: 意味的シード科目特定**: 学生の興味・希望分野と各科目の `course_embeddings` をベクトル内積照合し、起点候補 $C_{\text{seed}}$ を取得。
-2. **Phase 2: トポロジートラバース**: Neo4j 上で $C_{\text{seed}}$ から `REQUIRES*1..h` を後退探索し、前提履修条件を満たす実行可能パス $P(c_{\text{target}})$ を構築。
-3. **エージェント根拠提示 (Evidence Grounding)**: 推薦された各科目について、シラバスの到達目標・履修条件の原文をプロンプトコンテキストへ注入し、ハルシネーションのない回答を生成。
+### 4.1 主要コンポーネント構成
+1. **`NaviApp` (`NaviApp.tsx`)**:
+   アプリケーション全体のルートコンポーネント。画面スタック遷移、研究ログイベント発行、被験者実験バリアント制御（`variant.ts`）を統括。
+2. **`DiagnoseScreen` (`DiagnoseScreen.tsx` / `diagnose-ui`)**:
+   学生の関心分野（材料、有機、プラント等）、学習スタイル（実験、講義、演習）、苦手分野（数学、化学）、希望空き曜日を入力する診断アンケート。回答から LLM を介さずルールベースで 1年春〜3年秋の推奨初期プランを一括生成する。
+3. **`PlanScreen` & `PlanLayout` (`PlanScreen.tsx`, `PlanLayout.tsx`)**:
+   「左で作り、右で確かめる」2 ペイン UI。
+   - **左ペイン**: 学期別の科目リスト（`PlanCourseBody`）、時間割配置（`TimetableGrid`）、手動追加・削除（`AddOthers`）、および別クラス振替ツール（`useClassMoves`）。
+   - **右ペイン**: 履修台帳（`Ledger`）と制約チェック一覧（`StatusPanel`）。
+4. **`PlanAi` (`PlanAi.tsx`)**:
+   自然言語によるプラン微修正欄（V31 変種で提供）。「月曜のバイトを空けたい」「電磁気学１を追加したい」といったプロンプトを受け取り、バックエンドの診断候補から実在科目を照合・選定して修正案（追加/削除）を提示する。
+5. **`HistoryScreen` & `PastTermScreen` (`HistoryScreen.tsx` / `term-history-ui`)**:
+   既修得科目を学期別に登録・表示し、前提条件充足判定（`S_taken`）の入力基盤を提供する。
+6. **デザインシステム & アクセシビリティ検証**:
+   関西大学向けフォント（`mplus1p`）の最適化、専用デザインチェックツール（`check_contrast.py`, `check_font.py`, `check_banlist.py`）により、厳格なコントラスト比および UI 規約を維持。
 
 ---
 
-## 4. データ取り込みパイプライン (`ingestion/`)
+## 5. データ取り込みパイプライン (`ingestion/`)
 
-### 4.1 フェッチャー (`ingestion/src/fetchers/komazawa/`)
-- **`fetch_data.py` (シラバス正本取得)**:
-  - 駒澤大学公開シラバスデータ (`syllabus_information.js`, 約 35.2 MB, 全 6,803 科目) を HTTP ストリーミングで取得し、サイズ・べき等性検証を経て `data/raw/komazawa/` へ保存。
-- **`fetch_curriculum.py` (履修系統図・分野コード PDF 取得)**:
-  - 全7学部・各学科および全学共通科目の履修系統図・分野表（計 23 PDF ドキュメント）を自動取得し、SHA-256 ハッシュおよび HTTP ヘッダメタデータを `manifest.json` で版管理。
+関西大学 環境都市工学部（2026年度開講 1,029 科目）を対象としたデータ抽出・埋め込み生成・DB 登録パイプライン。
 
-### 4.2 マルチスタイルパーサーと名寄せ (`ingestion/src/parsers/komazawa/`)
-- **`parser.py` (シラバス構造化パーサー)**:
-  - `syllabus_information.js` 内の非エスケープ制御文字を許容 (`strict=False`) して JSON 配列を抽出し、`subject` トークン列から開講年度トークン (`YYYY年`) および末尾の曜日・時限トークンを境界アンカーとして動的に位置特定し、全 6,803 件を欠損なく構造化 (`0 errors`)。
-- **`curriculum_parser.py` (4様式ディスパッチ PDF パーサー)**:
-  - `pypdf` の `visitor_text` コールバックでテキスト断片と変換行列座標 `(tm[4], tm[5])` を抽出し、学部別の図面様式に応じて4種の専用パーサーへ振り分け:
-    1. **Style 1 (`curriculum_matrix_parser.py`, 11学科)**: 2次元マトリクス表から動的 X 座標境界 (`detect_year_boundaries`) で配当学年（1〜4年）を判定し、記号 (`■` 必修, `◆` 選択必修, `●` 選択) 単位で科目名・単位数・DP（ディプロマポリシー）対象項目・10桁カリキュラムコード・3桁分野コードを抽出。
-    2. **Style 2 (`curriculum_block_parser.py`, 10学科)**: Y 座標行クラスタリング（許容誤差 4.0 pt）と X 座標学年判定を組み合わせ、正規化シラバス科目名辞書との最長一致探索で系統図ブロックから科目を抽出。
-    3. **Style 3 (`curriculum_booklet_parser.py`)**: 全学共通科目冊子（8ページ）の部門・区分階層と科目一覧を抽出。
-    4. **Style 4 (`areacode_parser.py`)**: `areacode.pdf` から 3桁分野コード (`SubjectFieldItem`: 大分類・中分類・小分類) マスタを抽出。
-- **名寄せ（Entity Resolution）**:
-  - Unicode NFKC 正規化およびローマ数字統一（`Ⅰ` $\rightarrow$ `I` 等）により、履修系統図上の科目ノードとシラバス正本の6桁科目コード (`matched_syllabus_codes`) を決定論的に紐付け。
-
-### 4.3 抽出データスキーマ (`schema.py`, `curriculum_schema.py`)
-- **`CourseSummary`** (Normalized syllabus summary record for a course.): `course_code`, `course_name`, `course_name_kana`, `instructor`, `instructor_kana`, `department`, `year`, `term`, `credits`, `day_of_week`, `period`, `text`, `raw_subject`
-- **`SubjectFieldItem`** (Academic subject field code master record from areacode.pdf.): `code`, `category`, `field`, `subfield`
-- **`CurriculumSubjectItem`** (Canonical curriculum subject extracted from curriculum tree PDF.): `id`, `name`, `raw_name`, `faculty`, `department`, `year`, `requirement_type`, `credits`, `dp_targets`, `curriculum_code`, `field_code`, `field_name`, `source_file`, `style`, `matched_syllabus_codes`, `match_status`
-- **`DepartmentParseReport`** (Parsing summary for a single department PDF.): `id`, `faculty`, `department`, `filename`, `style`, `extracted_count`, `matched_count`, `unmatched_count`, `year_distribution`, `requirement_distribution`
-- **`ParseReport`** (Overall curriculum parsing audit report.): `total_files_processed`, `total_subjects_extracted`, `total_syllabus_matches`, `overall_match_rate_pct`, `departments`
-
-### 4.4 グラフローダー (`ingestion/src/graph/`)
-- **`schema.py` & `loader.py` (`Neo4jLoader`)**:
-  - `Course.code`, `Professor.name`, `Department.name` の一意性制約 (Uniqueness Constraint) を初期化。
-  - `UNWIND $batch AS row` を用いた 1,000 件単位のバッチトランザクションにより、6,803 科目・1,026 教員・190 学部学科ノードおよび `[:TAUGHT_BY]`, `[:BELONGS_TO]` エッジを約 8.66 秒で高速 MERGE 投入。
-
-```cypher
-// [Ingestion Batch Query 1] UNWIND $batch AS row
-UNWIND $batch AS row
-MERGE (c:Course {code: row.course_code})
-SET c.name = row.course_name,
-    c.title = row.course_name,
-    c.name_kana = row.course_name_kana,
-    c.year = row.year,
-    c.term = row.term,
-    c.credits = row.credits,
-    c.day_of_week = row.day_of_week,
-    c.period = row.period,
-    c.text = row.text
-
-WITH c, row
-WHERE row.instructor IS NOT NULL AND row.instructor <> ''
-MERGE (p:Professor {name: row.instructor})
-ON CREATE SET p.name_kana = row.instructor_kana
-ON MATCH SET p.name_kana = coalesce(p.name_kana, row.instructor_kana)
-MERGE (c)-[:TAUGHT_BY]->(p)
-
-WITH c, row
-WHERE row.department IS NOT NULL AND row.department <> ''
-MERGE (d:Department {name: row.department})
-MERGE (c)-[:BELONGS_TO]->(d)
-```
-
----
-
-## 5. 第3章・第4章執筆における活用指針
-
-- **第3章（提案手法）での対応**:
-  - 3.1 節で節 2 の 2層モデル（$C, E_{\text{pre}}, E_{\text{rel}}$）を数理的に定式化する。
-  - 3.2 節で節 3.2 の 2-Phase ハイブリッド探索アルゴリズム（pgvector $\rightarrow$ Neo4j トポロジー）をステップ記述する。
-  - 3.3 節で LLM 対話におけるシラバス直接引用（Evidence-grounded）のメカニズムを解説する。
-- **第4章（システム実装）での対応**:
-  - 4.1 節で節 1 のコンテナ構成（Traefik, React 19, FastAPI, PostgreSQL 18, Neo4j 5.x）を図表とともに記述する。
-  - 4.2 節で節 4 のデータ取り込みパイプライン（PDF抽出 $\rightarrow$ LLM構造化 $\rightarrow$ DB格納）を記述する。
-  - 4.3 節で節 3.1 のエンドポイント連携および UI での前提関係・時間割表示の工夫を客観的に記述する。
-
+1. **シラバス抽出 (`courses_detail.json`)**:
+   関西大学公開シラバスから 1,029 科目の科目名、配当年次、開講期、単位数、講義概要、到達目標、授業計画を正規化抽出。
+2. **履修系統図・卒業要件解析 (`bulletin_cee_requirements.json`, `curriculum_group_graph.json`)**:
+   履修要覧から卒業要件 136 件、履修系統図から科目群 18 ノードおよび科目群間前提 DAG エッジ 22 本を構造化。
+3. **埋め込みベクトル生成 (`embedding_generator.py`)**:
+   `gemini-embedding-001`（768 次元、L2 正規化）を使用し、全 1,029 科目のテキスト埋め込みを一括生成。SHA-256 ハッシュを固定したスナップショット（`course_embeddings.json`）を作成し、PostgreSQL と Neo4j の双方にビット単位で同一のベクトルを同期投入。
+4. **トポロジー・類似エッジ構築 (`verify/similarity.py`)**:
+   埋め込みコサイン類似度 $\ge 0.70$ の上位 5 科目を抽出し、5,145 本の `SIMILAR_TO` エッジを Neo4j 上にバッチ投入。
