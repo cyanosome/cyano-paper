@@ -25,7 +25,20 @@ if str(repo_root) not in sys.path:
     sys.path.insert(0, str(repo_root))
 
 from scripts.render_mermaid import preprocess_markdown_files
-from services.mcp_hub.tools.bibtex_tool import resolve_active_bib_path
+
+def resolve_active_bib_path(workspace_root: Path) -> Path:
+    """現在の citation_mode に応じた有効な BibTeX ファイルパスを解決する"""
+    try:
+        import yaml
+        config_path = workspace_root / "config" / "target_conf.yaml"
+        if config_path.exists():
+            data = yaml.safe_load(config_path.read_text(encoding="utf-8")) or {}
+            mode = str(data.get("format_constraints", {}).get("citation_mode", "llm_assisted")).strip().lower()
+            if mode == "verified_only":
+                return workspace_root / "bib" / "verified_references.bib"
+    except Exception:
+        pass
+    return workspace_root / "bib" / "references.bib"
 
 
 def get_workspace_root() -> Path:
