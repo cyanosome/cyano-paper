@@ -22,6 +22,14 @@ description: Pandoc crossrefおよびciteprocを用いた学術記法・相互�
   - **必ず `@fig:ラベル名` を用いること。**
   - 【良い例】提案アーキテクチャの概要を @fig:arch に示す。
   - 【禁止例】手書きの「図 1」や「[図1](#)」等のリンク。
+- **Mermaid 図の直接埋め込み記法（自動 PNG 変換対象）：**
+  組版パイプライン（`scripts/render_mermaid.py`）により Docker 上の `mmdc` で高解像度 PNG へ自動変換されるため、構造図・フロー図は直接記述できる。
+  ````markdown
+  ```mermaid {#fig:graph_schema caption="カリキュラム知識グラフの構造"}
+  flowchart LR
+      Course["科目ノード"] -->|REQUIRES| Course
+  ```
+  ````
 
 ## 2. 表（Tables）の記法
 - **定義構文：**

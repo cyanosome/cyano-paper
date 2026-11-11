@@ -37,8 +37,25 @@ def temp_orchestrator_env(tmp_path: Path) -> Path:
     real_anchor = repo_root / "context" / "anchor.sample.json"
     if real_schema.exists():
         (schema_dir / "anchor.schema.json").write_text(real_schema.read_text(encoding="utf-8"), encoding="utf-8")
+    anchor_data = {}
     if real_anchor.exists():
-        (context_dir / "anchor.sample.json").write_text(real_anchor.read_text(encoding="utf-8"), encoding="utf-8")
+        anchor_text = real_anchor.read_text(encoding="utf-8")
+        (context_dir / "anchor.sample.json").write_text(anchor_text, encoding="utf-8")
+        anchor_data = json.loads(anchor_text)
+
+    contribs = anchor_data.get("contributions", [])
+    intro_contrib_lines = "\n".join(
+        f"{i}. **{c['title']}：**\n   {c['title']} を示す。"
+        for i, c in enumerate(contribs, 1)
+    )
+    eval_contrib_lines = "\n".join(
+        f"{c['title']} に関する {c.get('expected_metric', 'metric')} を計測した。レイテンシは 5.4秒、有効性評価を確認した。"
+        for c in contribs
+    )
+    concl_contrib_lines = "\n".join(
+        f"本稿では {c['title']} について総括した。"
+        for c in contribs
+    )
 
     # 実験DB
     real_db = repo_root / "data" / "experiments.db"
@@ -70,12 +87,7 @@ def temp_orchestrator_env(tmp_path: Path) -> Path:
             "# 1. はじめに\n\n"
             "背景を述べる [@sample2026]．\n\n"
             "## 1.4 本論文の主な貢献\n\n"
-            "1. **関心事の分離に基づく協調探索アーキテクチャの確立：**\n"
-            "   広域探索と制約充足の関心事を分離した．\n"
-            "2. **早期枝刈り（Early Pruning）を伴う制約付き最適化アルゴリズムの提案：**\n"
-            "   早期枝刈りを施した．\n"
-            "3. **実シラバスデータセットを用いた客観的優位性の実証：**\n"
-            "   制約充足率 98% を実証した．\n",
+            f"{intro_contrib_lines}\n",
         ),
         ("02_related_work.md", "# 2. 関連研究\n\n先行研究をサーベイする [@vaswani2017attention]．\n"),
         (
@@ -98,16 +110,14 @@ def temp_orchestrator_env(tmp_path: Path) -> Path:
             "Table: 評価結果 {#tbl:results}\n\n"
             "| 提案手法 | 5.4秒 | 98.2% |\n\n"
             "評価結果を @tbl:results に示す．latency は 5.4秒であった．\n"
-            "早期枝刈りにより効率化された．制約充足率 は 98.2% を達成した．\n\n"
+            f"{eval_contrib_lines}\n\n"
             "## 5.5 妥当性への脅威\n\n"
             "内的妥当性と外的妥当性を議論する．\n",
         ),
         (
             "06_conclusion.md",
             "# 6. おわりに\n\n"
-            "本稿では関心事の分離について論じた．\n"
-            "早期枝刈りの有効性を確認した．\n"
-            "制約充足率 98.2% を達成した．\n",
+            f"{concl_contrib_lines}\n",
         ),
     ]
 

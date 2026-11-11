@@ -52,15 +52,21 @@ def test_production_anchor_valid(repo_root: Path):
     with open(anchor_path, "r", encoding="utf-8") as f:
         data = json.load(f)
 
-    # Milestone 6.1 必須要件の検査 (C1, C2 の2大貢献と数理記号表)
+    # Milestone 6.1+ 必須要件の検査 (C1, C2 の2大貢献と定量演算向けスリム化記号表)
     contribs = data["contributions"]
     assert len(contribs) == 2
     assert contribs[0]["id"] == "C1"
     assert contribs[1]["id"] == "C2"
 
     symbols = {n["symbol"] for n in data["global_notation_table"]}
-    for required_sym in ["$G$", "$C$", "$E_{\\text{pre}}$", "$E_{\\text{rel}}$", "$q$", "$\\mathbf{v}(x)$"]:
+    for required_sym in ["$q$", "$\\mathbf{v}(x)$", "$S_{\\text{vec}}(q, c)$"]:
         assert required_sym in symbols, f"必須記号 {required_sym} が global_notation_table に含まれていません"
+
+    # anchor.sample.json と anchor.json の厳密一致を検証
+    sample_path = repo_root / "context" / "anchor.sample.json"
+    with open(sample_path, "r", encoding="utf-8") as f:
+        sample_data = json.load(f)
+    assert sample_data == data, "context/anchor.sample.json は context/anchor.json と厳密に同一である必要があります"
 
 
 def test_missing_required_field_fails(sample_anchor_data: dict, anchor_schema: dict):
@@ -94,12 +100,10 @@ def test_contribution_count_bounds(sample_anchor_data: dict, anchor_schema: dict
 
     # 2. 5件に増やす (> 4)
     invalid_max = copy.deepcopy(sample_anchor_data)
-    extra_contrib = copy.deepcopy(invalid_max["contributions"][0])
-    extra_contrib["id"] = "C4"
-    invalid_max["contributions"].append(extra_contrib)
-    extra_contrib_5 = copy.deepcopy(invalid_max["contributions"][0])
-    extra_contrib_5["id"] = "C4"
-    invalid_max["contributions"].append(extra_contrib_5)  # 計5件
+    while len(invalid_max["contributions"]) < 5:
+        extra_contrib = copy.deepcopy(invalid_max["contributions"][0])
+        extra_contrib["id"] = f"C{len(invalid_max['contributions']) + 1}"
+        invalid_max["contributions"].append(extra_contrib)
 
     is_valid, errors = validate_anchor_data(invalid_max, anchor_schema)
     assert not is_valid

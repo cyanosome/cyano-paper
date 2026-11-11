@@ -49,6 +49,13 @@ class TriangularAligner:
         "pruned_nodes_count": ["pruned", "枝刈り", "プルーニング", "早期枝刈り"],
         "constraint_satisfaction_rate": ["constraint", "制約充足率", "充足率", "feasibility"],
         "qualitative_interview_evaluation": ["interview", "インタビュー", "質的", "試用", "プロトタイプ", "アンケート"],
+        "tradeoff_frontier (precision_vs_path_coverage, latency)": [
+            "tradeoff", "トレードオフ", "precision", "適合率", "recall", "再現率",
+            "path_coverage", "パス", "前提", "latency", "レイテンシ", "実行時間",
+        ],
+        "tradeoff_frontier": [
+            "tradeoff", "トレードオフ", "precision", "適合率", "path_coverage", "latency", "レイテンシ",
+        ],
     }
 
     def __init__(self, workspace_root: Path | str, db_path: Optional[Path | str] = None):
