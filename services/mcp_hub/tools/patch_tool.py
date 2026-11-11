@@ -13,6 +13,7 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional
 from mcp.server.mcpserver import MCPServer
 from services.mcp_hub.tools.base import BaseTool
+from scripts.validate_anchor import validate_anchor_text_abstract_preserved
 
 
 def normalize_newlines(text: str) -> str:
@@ -47,7 +48,14 @@ class PatchTool(BaseTool):
             raise ValueError(f"不正なファイルパスです (ワークスペース外へのアクセス): {relative_path}")
         if for_write:
             rel_posix = target_path.relative_to(ws_root).as_posix().lower()
-            if rel_posix == "src" or rel_posix.startswith("src/") or rel_posix == "external" or rel_posix.startswith("external/") or rel_posix == "bib/verified_references.bib":
+            if (
+                rel_posix == "src"
+                or rel_posix.startswith("src/")
+                or rel_posix == "external"
+                or rel_posix.startswith("external/")
+                or rel_posix == "bib/verified_references.bib"
+                or rel_posix == "sample_src/00_abstract.md"
+            ):
                 raise ValueError(f"保護対象パスへのパッチ適用は禁止されています: {relative_path}")
         return target_path
 
@@ -146,6 +154,16 @@ class PatchTool(BaseTool):
 
             # ピンポイント置換実行
             new_content = norm_orig.replace(norm_search, norm_replace, 1)
+            rel_posix = target.relative_to(self.workspace_root.resolve()).as_posix().lower()
+            if rel_posix in {"context/anchor.json", "context/anchor.sample.json"}:
+                lock_err = validate_anchor_text_abstract_preserved(norm_orig, new_content)
+                if lock_err:
+                    return {
+                        "applied": False,
+                        "file_path": file_path,
+                        "error": lock_err,
+                    }
+
             target.write_text(new_content, encoding="utf-8")
 
             rel_path = str(target.relative_to(self.workspace_root))

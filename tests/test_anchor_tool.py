@@ -220,3 +220,47 @@ def test_commit_immutable_anchor_safety(anchor_tool: AnchorTool, repo_root: Path
             overwrite=True,
         )
     assert "[SECURITY_VIOLATION]" in str(exc_info.value)
+
+
+def test_commit_immutable_anchor_locks_structured_abstract(anchor_tool: AnchorTool, repo_root: Path):
+    """既存アンカーの上書き時に structured_abstract の変更のみが物理拒絶されること"""
+    scaffold = anchor_tool.generate_scaffold()
+    rel_target = repo_root / "dist" / "temp_abstract_lock_anchor.json"
+    try:
+        if rel_target.exists():
+            rel_target.unlink()
+
+        res_init = anchor_tool.commit_immutable_anchor(
+            anchor_data=scaffold,
+            target_file=str(rel_target),
+            overwrite=False,
+        )
+        assert res_init["success"] is True
+
+        # 1. structured_abstract の変更は overwrite=True でも拒絶される
+        modified_abs = json.loads(json.dumps(scaffold))
+        modified_abs["paper_metadata"]["structured_abstract"]["background"] = (
+            "これは強制的に書き換えられた背景テキストであり拒絶されるべきである。"
+        )
+        res_rejected = anchor_tool.commit_immutable_anchor(
+            anchor_data=modified_abs,
+            target_file=str(rel_target),
+            overwrite=True,
+        )
+        assert res_rejected["success"] is False
+        assert any("ABSTRACT_LOCKED" in e for e in res_rejected["errors"])
+        persisted = json.loads(rel_target.read_text(encoding="utf-8"))
+        assert persisted["paper_metadata"]["structured_abstract"] == scaffold["paper_metadata"]["structured_abstract"]
+
+        # 2. structured_abstract を保持したまま contributions 等を更新する場合は許可される
+        modified_contrib = json.loads(json.dumps(scaffold))
+        modified_contrib["contributions"][0]["target_section_method"] = "3.1, 3.2"
+        res_ok = anchor_tool.commit_immutable_anchor(
+            anchor_data=modified_contrib,
+            target_file=str(rel_target),
+            overwrite=True,
+        )
+        assert res_ok["success"] is True
+    finally:
+        if rel_target.exists():
+            rel_target.unlink()

@@ -17,7 +17,7 @@ from typing import Any, Dict, List, Optional, Tuple, Union
 
 from mcp.server.mcpserver import MCPServer
 from services.mcp_hub.tools.base import BaseTool
-from scripts.validate_anchor import validate_anchor_data
+from scripts.validate_anchor import ensure_structured_abstract_unchanged, validate_anchor_data
 
 logger = logging.getLogger("mcp_hub.tools.anchor_tool")
 
@@ -584,6 +584,28 @@ class AnchorTool(BaseTool):
                 "errors": errors,
                 "message": "アンカーのスキーマ・セマンティック検証に失敗したためコミットを中止しました。",
             }
+
+        # 3.5. 既存アンカー上書き時の structured_abstract 物理ロック検証
+        if target_path.exists():
+            try:
+                existing_data = json.loads(target_path.read_text(encoding="utf-8"))
+            except Exception as e:
+                err_msg = f"[ABSTRACT_LOCKED] 既存アンカーファイルの読み込み検証に失敗したため上書きを中止しました: {e}"
+                return {
+                    "success": False,
+                    "target_file": str(target_path),
+                    "errors": [err_msg],
+                    "message": err_msg,
+                }
+            if isinstance(existing_data, dict):
+                lock_err = ensure_structured_abstract_unchanged(existing_data, data)
+                if lock_err:
+                    return {
+                        "success": False,
+                        "target_file": str(target_path),
+                        "errors": [lock_err],
+                        "message": lock_err,
+                    }
 
         # 4. アトミック書き込み
         target_path.parent.mkdir(parents=True, exist_ok=True)

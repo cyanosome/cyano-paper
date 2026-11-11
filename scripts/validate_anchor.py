@@ -17,7 +17,7 @@ import argparse
 import json
 import sys
 from pathlib import Path
-from typing import Any, Dict, List, Tuple
+from typing import Any, Dict, List, Optional, Set, Tuple
 
 import jsonschema
 
@@ -127,6 +127,55 @@ def validate_anchor_file(
         return False, [f"[JSON_PARSE_ERROR] アンカーファイルの読み込みに失敗しました: {e}"]
 
     return validate_anchor_data(data, schema)
+
+
+def ensure_structured_abstract_unchanged(
+    existing_data: Dict[str, Any],
+    candidate_data: Dict[str, Any],
+) -> Optional[str]:
+    """既存アンカーの paper_metadata.structured_abstract が変更されていないか検証する。
+
+    変更が検知された場合はエラーメッセージを返し、不変または未設定時は None を返す。
+    """
+    old_meta = existing_data.get("paper_metadata")
+    if not isinstance(old_meta, dict):
+        return None
+    old_abs = old_meta.get("structured_abstract")
+    if not isinstance(old_abs, dict) or not old_abs:
+        return None
+
+    new_meta = candidate_data.get("paper_metadata")
+    if not isinstance(new_meta, dict):
+        return "[ABSTRACT_LOCKED] 不変コアアンカーの paper_metadata が欠落しているため structured_abstract を保護できません。"
+    new_abs = new_meta.get("structured_abstract")
+    if not isinstance(new_abs, dict):
+        return "[ABSTRACT_LOCKED] 不変コアアンカーの paper_metadata.structured_abstract は物理ロックされており削除・型変更できません。"
+
+    if old_abs != new_abs:
+        all_keys = sorted(set(old_abs.keys()) | set(new_abs.keys()))
+        changed = [k for k in all_keys if old_abs.get(k) != new_abs.get(k)]
+        return (
+            "[ABSTRACT_LOCKED] 不変コアアンカーの paper_metadata.structured_abstract は物理ロックされているため変更できません "
+            f"(変更検知フィールド: {', '.join(changed)})。"
+        )
+    return None
+
+
+def validate_anchor_text_abstract_preserved(
+    before_text: str,
+    after_text: str,
+) -> Optional[str]:
+    """パッチ適用前後のアンカーJSON文字列を比較し、structured_abstract が不変であることを検証する。"""
+    try:
+        existing_data = json.loads(before_text)
+        candidate_data = json.loads(after_text)
+    except Exception as e:
+        return f"[ABSTRACT_LOCKED] アンカーJSONの構文検証に失敗したため更新を拒絶しました: {e}"
+
+    if not isinstance(existing_data, dict) or not isinstance(candidate_data, dict):
+        return "[ABSTRACT_LOCKED] アンカーJSONのルートはオブジェクトである必要があります。"
+
+    return ensure_structured_abstract_unchanged(existing_data, candidate_data)
 
 
 def main() -> int:

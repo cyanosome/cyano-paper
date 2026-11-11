@@ -196,7 +196,7 @@ class RBACEnforcer:
         return False
 
     def _assert_not_protected_path(self, rel_path: str, raw_path: Union[str, Path]) -> None:
-        """保護対象パス (src/, external/, bib/verified_references.bib) への書き込みを遮断する"""
+        """保護対象パス (src/, external/, bib/verified_references.bib, sample_src/00_abstract.md) への書き込みを遮断する"""
         parts = [part.lower() for part in Path(rel_path).parts]
         rel_posix = rel_path.lower().lstrip("./")
         if (parts and parts[0] == "src") or rel_posix == "src" or rel_posix.startswith("src/"):
@@ -210,6 +210,10 @@ class RBACEnforcer:
         if rel_posix == "bib/verified_references.bib":
             raise ProtectedPathViolationError(
                 f"人間検証済み文献SSOT 'bib/verified_references.bib' への書き込みは全ロールで永久に禁止されています: {raw_path}"
+            )
+        if rel_posix == "sample_src/00_abstract.md":
+            raise ProtectedPathViolationError(
+                f"確定アブストラクト 'sample_src/00_abstract.md' は不変SSOTとして物理ロックされており、全ロールで永久に禁止されています: {raw_path}"
             )
 
     def check_path_permission(

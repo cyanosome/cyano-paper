@@ -109,8 +109,9 @@ class TestSectionDrafterPermissions:
 
     def test_forbidden_write_paths(self, enforcer: RBACEnforcer):
         role = "section_drafter"
-        # 00_abstract.md は 0[1-6] に一致しないため不可
-        assert enforcer.check_path_permission(role, "sample_src/00_abstract.md", is_write=True) is False
+        # 00_abstract.md は物理ロック対象のため ProtectedPathViolationError が送出される
+        with pytest.raises(ProtectedPathViolationError):
+            enforcer.check_path_permission(role, "sample_src/00_abstract.md", is_write=True)
         # bib/references.bib は forbidden_paths に該当
         assert enforcer.check_path_permission(role, "bib/references.bib", is_write=True) is False
         # context/schema は forbidden_paths に該当
@@ -153,9 +154,9 @@ class TestAreaChairPermissions:
     def test_allowed_write_paths(self, enforcer: RBACEnforcer):
         role = "area_chair"
         assert enforcer.check_path_permission(role, "sample_src/01_introduction.md", is_write=True) is True
-        assert enforcer.check_path_permission(role, "sample_src/00_abstract.md", is_write=True) is True
         assert enforcer.check_path_permission(role, "dist/paper_draft.docx", is_write=True) is True
         assert enforcer.check_path_permission(role, "reviews/verdict.md", is_write=True) is True
+        assert enforcer.check_path_permission(role, "context/anchor.json", is_write=True) is True
 
 
 class TestProtectedPathSrcViolation:
@@ -212,6 +213,25 @@ class TestProtectedPathSrcViolation:
             enforcer.check_path_permission("area_chair", "SRC/01_introduction.md", is_write=True)
         with pytest.raises(ProtectedPathViolationError):
             enforcer.check_path_permission("section_drafter", "sRc/03_proposed_method.md", is_write=True)
+
+    @pytest.mark.parametrize("role", ["survey_specialist", "section_drafter", "peer_reviewer", "area_chair"])
+    def test_sample_abstract_write_raises_protected_violation(self, enforcer: RBACEnforcer, role: str):
+        """確定アブストラクト sample_src/00_abstract.md への書き込みが全ロールで物理遮断されること"""
+        with pytest.raises(ProtectedPathViolationError, match="確定アブストラクト 'sample_src/00_abstract.md'"):
+            enforcer.check_path_permission(role, "sample_src/00_abstract.md", is_write=True)
+        with pytest.raises(ProtectedPathViolationError):
+            enforcer.validate_call(
+                role,
+                "patch_apply_search_replace",
+                {"file_path": "sample_src/../sample_src/00_abstract.md", "search_block": "a", "replace_block": "b"},
+            )
+        with pytest.raises(ProtectedPathViolationError):
+            enforcer.check_path_permission(role, "SAMPLE_SRC/00_ABSTRACT.MD", is_write=True)
+
+    def test_intro_remains_writable_without_abstract_lock(self, enforcer: RBACEnforcer):
+        """第1章 01_introduction.md 自体はロックされず執筆可能のままであること"""
+        assert enforcer.check_path_permission("section_drafter", "sample_src/01_introduction.md", is_write=True) is True
+        assert enforcer.check_path_permission("area_chair", "sample_src/01_introduction.md", is_write=True) is True
 
 
 class TestDirectoryTraversalDefense:

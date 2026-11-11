@@ -112,6 +112,7 @@ roles:
     - context/schema/**
     - bib/references.bib
     - bib/verified_references.bib
+    - sample_src/00_abstract.md
   peer_reviewer:
     name: Peer Reviewer & Style Guard
     read_only: true
@@ -237,3 +238,4 @@ roles:
     - src/**
     - external/**
     - bib/verified_references.bib
+    - sample_src/00_abstract.md
