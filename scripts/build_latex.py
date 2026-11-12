@@ -197,10 +197,21 @@ def build_intermediate_latex(target: str = "paper", workspace_root: Path | None 
         src_dir / "01_introduction.md",
         src_dir / "02_related_work.md",
         src_dir / "03_proposed_method.md",
-        src_dir / "04_implementation.md",
-        src_dir / "05_evaluation.md",
-        src_dir / "06_conclusion.md",
     ]
+
+    # 新5章構成 (04_evaluation.md, 05_conclusion.md) と 旧6章構成 (04_implementation.md, 05_evaluation.md, 06_conclusion.md) の双方に対応
+    if (src_dir / "04_evaluation.md").exists():
+        files.append(src_dir / "04_evaluation.md")
+    elif (src_dir / "04_implementation.md").exists():
+        files.append(src_dir / "04_implementation.md")
+        files.append(src_dir / "05_evaluation.md")
+    elif (src_dir / "05_evaluation.md").exists():
+        files.append(src_dir / "05_evaluation.md")
+
+    if (src_dir / "05_conclusion.md").exists():
+        files.append(src_dir / "05_conclusion.md")
+    elif (src_dir / "06_conclusion.md").exists():
+        files.append(src_dir / "06_conclusion.md")
 
     for f in files:
         if not f.exists():

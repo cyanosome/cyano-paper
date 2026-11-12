@@ -319,8 +319,9 @@ class TriangularAligner:
             anchor_data = json.load(f)
 
         sec1_path = target_dir / "01_introduction.md"
-        sec5_path = target_dir / "05_evaluation.md"
-        sec6_path = target_dir / "06_conclusion.md"
+        # 新5章構成 (04_evaluation.md, 05_conclusion.md) と旧6章構成 (05_evaluation.md, 06_conclusion.md) の双方に対応
+        sec5_path = target_dir / "04_evaluation.md" if (target_dir / "04_evaluation.md").exists() else target_dir / "05_evaluation.md"
+        sec6_path = target_dir / "05_conclusion.md" if (target_dir / "05_conclusion.md").exists() else target_dir / "06_conclusion.md"
 
         sec1_text = sec1_path.read_text(encoding="utf-8") if sec1_path.exists() else ""
         sec5_text = sec5_path.read_text(encoding="utf-8") if sec5_path.exists() else ""

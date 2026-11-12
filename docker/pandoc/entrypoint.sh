@@ -75,10 +75,21 @@ case "$1" in
       "${target_src_dir}/01_introduction.md"
       "${target_src_dir}/02_related_work.md"
       "${target_src_dir}/03_proposed_method.md"
-      "${target_src_dir}/04_implementation.md"
-      "${target_src_dir}/05_evaluation.md"
-      "${target_src_dir}/06_conclusion.md"
     )
+    if [ -f "${target_src_dir}/04_evaluation.md" ]; then
+      SRC_FILES+=("${target_src_dir}/04_evaluation.md")
+    elif [ -f "${target_src_dir}/04_implementation.md" ]; then
+      SRC_FILES+=("${target_src_dir}/04_implementation.md")
+      SRC_FILES+=("${target_src_dir}/05_evaluation.md")
+    elif [ -f "${target_src_dir}/05_evaluation.md" ]; then
+      SRC_FILES+=("${target_src_dir}/05_evaluation.md")
+    fi
+
+    if [ -f "${target_src_dir}/05_conclusion.md" ]; then
+      SRC_FILES+=("${target_src_dir}/05_conclusion.md")
+    elif [ -f "${target_src_dir}/06_conclusion.md" ]; then
+      SRC_FILES+=("${target_src_dir}/06_conclusion.md")
+    fi
 
     # 1. 中間 LaTeX 生成
     pandoc "${SRC_FILES[@]}" \
@@ -116,10 +127,21 @@ case "$1" in
       "${target_src_dir}/01_introduction.md"
       "${target_src_dir}/02_related_work.md"
       "${target_src_dir}/03_proposed_method.md"
-      "${target_src_dir}/04_implementation.md"
-      "${target_src_dir}/05_evaluation.md"
-      "${target_src_dir}/06_conclusion.md"
     )
+    if [ -f "${target_src_dir}/04_evaluation.md" ]; then
+      SAMPLE_FILES+=("${target_src_dir}/04_evaluation.md")
+    elif [ -f "${target_src_dir}/04_implementation.md" ]; then
+      SAMPLE_FILES+=("${target_src_dir}/04_implementation.md")
+      SAMPLE_FILES+=("${target_src_dir}/05_evaluation.md")
+    elif [ -f "${target_src_dir}/05_evaluation.md" ]; then
+      SAMPLE_FILES+=("${target_src_dir}/05_evaluation.md")
+    fi
+
+    if [ -f "${target_src_dir}/05_conclusion.md" ]; then
+      SAMPLE_FILES+=("${target_src_dir}/05_conclusion.md")
+    elif [ -f "${target_src_dir}/06_conclusion.md" ]; then
+      SAMPLE_FILES+=("${target_src_dir}/06_conclusion.md")
+    fi
 
     # 1. 中間 LaTeX 生成
     pandoc "${SAMPLE_FILES[@]}" \
