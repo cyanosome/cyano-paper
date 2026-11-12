@@ -50,6 +50,13 @@ def postprocess_latex_content(tex: str) -> str:
     """Pandoc が生成した LaTeX ソースを情報処理学会 2段組仕様に最適化する"""
     def repl_table(m):
         full = m.group(0)
+        # 1. 2段組全幅 (wide) か 1段組 (single) かの判定
+        is_wide = bool(
+            re.search(r'\{[^\}]*width=[^\}]*wide[^\}]*\}', full, re.IGNORECASE) or
+            'wide' in full.lower() or
+            'table*' in full.lower()
+        )
+
         # \begin{longtable}[]{...} の中身（列定義全体）を取得
         col_match = re.search(r'\\begin\{longtable\}\[\]\{(.*?)\}\s*\\caption', full, re.DOTALL)
         if not col_match:
@@ -75,9 +82,19 @@ def postprocess_latex_content(tex: str) -> str:
         # 本文部分
         body = body_and_footer.replace(r'\bottomrule\noalign{}', r'\bottomrule').replace(r'\end{longtable}', '').strip()
 
+        if is_wide:
+            env_open = r'\begin{table*}[t]'
+            env_close = r'\end{table*}'
+            size_cmds = []
+        else:
+            env_open = r'\begin{table}[htbp]'
+            env_close = r'\end{table}'
+            size_cmds = [r'\small', r'\setlength{\tabcolsep}{3.2pt}']
+
         res = [
-            r'\begin{table*}[t]',
+            env_open,
             r'\centering',
+            *size_cmds,
             f'\\caption{{{caption_text}}}{label_str}',
             f'\\begin{{tabular}}{{{cols}}}',
             r'\toprule',
@@ -85,7 +102,7 @@ def postprocess_latex_content(tex: str) -> str:
             r'\midrule',
             body,
             r'\end{tabular}',
-            r'\end{table*}'
+            env_close
         ]
         return '\n'.join(res)
 
@@ -115,7 +132,8 @@ def postprocess_latex_content(tex: str) -> str:
             re.search(r'\{[^\}]*width=[^\}]*wide[^\}]*\}', full, re.IGNORECASE) or
             'wide' in full.lower() or
             'fig:arch' in full or
-            'system_architecture' in full
+            'system_architecture' in full or
+            'eval_retrieval_comparison' in full
         )
 
         img_match = re.search(r'\\includegraphics(?:\[(.*?)\])?\{([^}]+)\}', full)
@@ -377,6 +395,16 @@ def build_intermediate_latex(target: str = "paper", workspace_root: Path | None 
     preproc_dir = dist_dir / f".preprocessed_{target}"
     if preproc_dir.exists():
         shutil.rmtree(preproc_dir, ignore_errors=True)
+    # 評価実験グラフの自動生成 (DB更新追従)
+    eval_fig = root / "assets" / "eval_retrieval_comparison.png"
+    db_file = root / "data" / "experiments.db"
+    if db_file.exists() and (not eval_fig.exists() or db_file.stat().st_mtime > eval_fig.stat().st_mtime):
+        try:
+            from scripts.generate_eval_figures import generate_evaluation_figures
+            generate_evaluation_figures(str(db_file), str(eval_fig))
+        except Exception as e:
+            print(f"[build_latex] [WARN] Evaluation figure generation failed: {e}")
+
     preprocessed_files = preprocess_markdown_files(all_files, workspace_root=root, temp_dir=preproc_dir)
     _inject_section_markers(preprocessed_files, chapter_stems)
 
