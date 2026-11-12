@@ -59,8 +59,11 @@ def test_build_draft_latex(pandoc_tool: PandocTool):
     res = build_func(target="sample")
 
     assert res["target"] == "sample"
-    assert "sample_draft.tex" in res["tex_path"]
-    assert Path(res["tex_path"]).exists()
+    tex_path = Path(res["tex_path"])
+    assert tex_path.name == "main.tex"
+    assert tex_path.exists()
+    assert (tex_path.parent / "sections").is_dir()
+    assert r"\input{sections/" in tex_path.read_text(encoding="utf-8")
 
     # Docker / TeX Live の有無に応じた判定
     if res.get("docker_active"):
