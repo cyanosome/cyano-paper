@@ -128,3 +128,21 @@ def test_pdf_figure_dimensions_within_page_bounds(pandoc_tool: PandocTool):
                     )
 
     assert len(overflows) == 0, f"画像が用紙境界をはみ出しています: {overflows}"
+
+
+def test_shell_scripts_use_lf_line_endings(repo_root: Path):
+    """Docker / Linux で実行されるシェルスクリプトが LF 改行であることを検証"""
+    sh_files = [
+        repo_root / "docker" / "pandoc" / "entrypoint.sh",
+        *(repo_root / "scripts").rglob("*.sh"),
+    ]
+    for sh_path in sh_files:
+        assert sh_path.exists(), f"対象スクリプトが見つかりません: {sh_path}"
+        raw = sh_path.read_bytes()
+        assert b"\r" not in raw, f"{sh_path.relative_to(repo_root)} に CR(\\r) が含まれています"
+        assert raw.startswith(b"#!/"), f"{sh_path.relative_to(repo_root)} のシバン行が不正です"
+
+    gitattributes = repo_root / ".gitattributes"
+    assert gitattributes.exists()
+    assert "*.sh text eol=lf" in gitattributes.read_text(encoding="utf-8")
+
