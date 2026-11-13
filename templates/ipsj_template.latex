@@ -35,6 +35,13 @@ $if(tables)$
 \usepackage{longtable,booktabs,array,calc}
 $endif$
 
+%% フロート配置パラメータの適正化
+\setlength{\textfloatsep}{8pt plus 2pt minus 2pt}
+\setlength{\floatsep}{6pt plus 2pt minus 2pt}
+\setlength{\intextsep}{6pt plus 2pt minus 2pt}
+\setlength{\dbltextfloatsep}{8pt plus 2pt minus 2pt}
+\setlength{\dblfloatsep}{6pt plus 2pt minus 2pt}
+
 %% URL 表示設定
 \usepackage{url}
 

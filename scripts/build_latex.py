@@ -87,9 +87,9 @@ def postprocess_latex_content(tex: str) -> str:
             env_close = r'\end{table*}'
             size_cmds = []
         else:
-            env_open = r'\begin{table}[htbp]'
+            env_open = r'\begin{table}[!htb]'
             env_close = r'\end{table}'
-            size_cmds = [r'\small', r'\setlength{\tabcolsep}{3.2pt}']
+            size_cmds = [r'\small', r'\setlength{\tabcolsep}{3.2pt}', r'\vspace{-1mm}']
 
         res = [
             env_open,
