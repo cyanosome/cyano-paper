@@ -4,13 +4,13 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-from scripts.audit_paper import PaperAuditor
-from scripts.knowledge_bridge import (
+from backend.engine.audit.audit_paper import PaperAuditor
+from backend.engine.bridge.knowledge_bridge import (
     build_injection_context,
     check_zotero_bib_sync,
     load_external_survey_notes,
 )
-from scripts.slot_validator import (
+from backend.engine.guards.slot_validator import (
     check_citation_stacking,
     check_slots_for_phase,
     extract_slots,

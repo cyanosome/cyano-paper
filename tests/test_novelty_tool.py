@@ -7,7 +7,7 @@ from pathlib import Path
 import pytest
 from mcp.server.mcpserver import MCPServer
 
-from services.mcp_hub.tools.novelty_tool import NoveltyTool
+from backend.mcp_hub.tools.novelty_tool import NoveltyTool
 
 
 @pytest.fixture

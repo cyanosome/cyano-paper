@@ -17,14 +17,14 @@ import sqlite3
 from pathlib import Path
 import pytest
 
-from agents.rbac import (
+from backend.engine.guards.rbac import (
     ProtectedPathViolationError,
     RBACEnforcer,
     RBACPermissionError,
 )
-from orchestrator.agent_runner import AgentReviser
-from orchestrator.scorer import FindingItem
-from orchestrator.state_machine import ConvergenceOrchestrator, OrchestratorState
+from backend.engine.orchestrator.agent_runner import AgentReviser
+from backend.engine.orchestrator.scorer import FindingItem
+from backend.engine.orchestrator.state_machine import ConvergenceOrchestrator, OrchestratorState
 
 
 @pytest.fixture
@@ -51,20 +51,20 @@ def temp_multi_agent_env(tmp_path: Path) -> Path:
     repo_root = Path(__file__).resolve().parent.parent
 
     # スキーマおよびアンカーのコピー
-    real_schema = repo_root / "context" / "schema" / "anchor.schema.json"
-    real_anchor = repo_root / "context" / "anchor.sample.json"
+    real_schema = repo_root / "templates" / "schemas" / "anchor.schema.json"
+    real_anchor = repo_root / "projects" / "course-navi" / "papers" / "sig-dbs-2026" / "anchor.sample.json"
     if real_schema.exists():
         (schema_dir / "anchor.schema.json").write_text(real_schema.read_text(encoding="utf-8"), encoding="utf-8")
     if real_anchor.exists():
         (context_dir / "anchor.sample.json").write_text(real_anchor.read_text(encoding="utf-8"), encoding="utf-8")
 
     # RBAC マトリクスのコピー
-    real_rbac = repo_root / "agents" / "rbac_matrix.yaml"
+    real_rbac = repo_root / ".agents" / "rbac_matrix.yaml"
     if real_rbac.exists():
         (agents_dir / "rbac_matrix.yaml").write_text(real_rbac.read_text(encoding="utf-8"), encoding="utf-8")
 
     # 実験DB
-    real_db = repo_root / "data" / "experiments.db"
+    real_db = repo_root / "projects" / "course-navi" / "shared" / "experiments.db"
     if real_db.exists():
         shutil.copy(real_db, data_dir / "experiments.db")
     else:

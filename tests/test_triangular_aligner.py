@@ -6,7 +6,7 @@ import sqlite3
 from pathlib import Path
 import pytest
 
-from orchestrator.triangular_aligner import TriangularAligner
+from backend.engine.orchestrator.triangular_aligner import TriangularAligner
 
 
 @pytest.fixture
@@ -16,7 +16,7 @@ def repo_root() -> Path:
 
 @pytest.fixture
 def sample_anchor(repo_root: Path) -> dict:
-    anchor_path = repo_root / "context" / "anchor.sample.json"
+    anchor_path = repo_root / "projects" / "course-navi" / "papers" / "sig-dbs-2026" / "anchor.sample.json"
     with open(anchor_path, encoding="utf-8") as f:
         return json.load(f)
 
@@ -146,7 +146,7 @@ def test_conclusion_drift_detected(repo_root: Path, sample_anchor: dict):
 def test_sqlite_experiments_db_verification(repo_root: Path, tmp_path: Path):
     """SQLite experiments.db 接続およびデータ存在検査"""
     # 1. 正常系: 実在する data/experiments.db
-    real_db = repo_root / "data" / "experiments.db"
+    real_db = repo_root / "projects" / "course-navi" / "shared" / "experiments.db"
     aligner_real = TriangularAligner(workspace_root=repo_root, db_path=real_db)
     assert aligner_real._verify_in_db("latency_reduction_ratio") is True
 

@@ -4,7 +4,7 @@ from __future__ import annotations
 import json
 from pathlib import Path
 import pytest
-from scripts.audit_paper import PaperAuditor, Finding, ChapterBudget
+from backend.engine.audit.audit_paper import PaperAuditor, Finding, ChapterBudget
 
 
 @pytest.fixture
@@ -27,10 +27,10 @@ def temp_workspace(tmp_path: Path):
     schema_dir = context_dir / "schema"
     schema_dir.mkdir()
 
-    # context/schema/anchor.schema.json & anchor.sample.json を本番からコピー
+    # templates/schemas/anchor.schema.json & anchor.sample.json を本番からコピー
     real_repo = Path(__file__).resolve().parent.parent
-    real_schema = real_repo / "context" / "schema" / "anchor.schema.json"
-    real_anchor = real_repo / "context" / "anchor.sample.json"
+    real_schema = real_repo / "templates" / "schemas" / "anchor.schema.json"
+    real_anchor = real_repo / "projects" / "course-navi" / "papers" / "sig-dbs-2026" / "anchor.sample.json"
     if real_schema.exists():
         (schema_dir / "anchor.schema.json").write_text(real_schema.read_text(encoding="utf-8"), encoding="utf-8")
     if real_anchor.exists():

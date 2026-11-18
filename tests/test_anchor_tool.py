@@ -6,9 +6,9 @@ import tempfile
 from pathlib import Path
 import pytest
 
-from services.mcp_hub.tools.anchor_tool import AnchorTool
-from services.mcp_hub.registry import ToolRegistry
-from scripts.validate_anchor import validate_anchor_data
+from backend.mcp_hub.tools.anchor_tool import AnchorTool
+from backend.mcp_hub.registry import ToolRegistry
+from backend.engine.guards.validate_anchor import validate_anchor_data
 
 
 @pytest.fixture
@@ -46,7 +46,7 @@ def test_generate_scaffold_validity(anchor_tool: AnchorTool):
 def test_validate_anchor_valid_and_invalid(anchor_tool: AnchorTool, repo_root: Path):
     """validate_anchor による正当および不正なデータの識別検証"""
     # 1. 既存の sample_anchor を検証
-    sample_path = repo_root / "context" / "anchor.sample.json"
+    sample_path = repo_root / "projects" / "course-navi" / "papers" / "sig-dbs-2026" / "anchor.sample.json"
     sample_text = sample_path.read_text(encoding="utf-8")
     is_valid, errors, data = anchor_tool.validate_anchor(sample_text)
     assert is_valid is True
@@ -144,7 +144,7 @@ def test_repair_anchor_fixes_imperfections(anchor_tool: AnchorTool):
 
 def test_extract_from_proposal(anchor_tool: AnchorTool, repo_root: Path):
     """context/research_context.md からの企画書抽出機能の検証"""
-    prop_path = repo_root / "context" / "research_context.md"
+    prop_path = repo_root / "projects" / "course-navi" / "shared" / "context" / "research_context.md"
     prop_text = prop_path.read_text(encoding="utf-8")
 
     extracted = anchor_tool.extract_from_proposal(prop_text, auto_repair=True)

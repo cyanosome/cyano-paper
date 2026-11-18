@@ -5,11 +5,11 @@ import json
 import shutil
 from pathlib import Path
 
-from scripts.audit_budget import audit_budget
-from scripts.build_latex import build_intermediate_latex
-from scripts.society_profile import load_society_profile
-from scripts.survey_profiles import load_survey_profiles
-from services.mcp_hub.tools.novelty_tool import NoveltyTool
+from backend.engine.audit.audit_budget import audit_budget
+from backend.engine.build.build_latex import build_intermediate_latex
+from backend.engine.context.society_profile import load_society_profile
+from backend.engine.context.survey_profiles import load_survey_profiles
+from backend.mcp_hub.tools.novelty_tool import NoveltyTool
 
 
 def test_society_profile_loading_and_budget_switching(tmp_path: Path):
@@ -117,8 +117,10 @@ def test_build_latex_uses_society_profile_bib_style(tmp_path: Path):
             shutil.copy2(f, ws / "templates" / "ipsj" / f.name)
 
     shutil.copytree(real_repo / "templates" / "societies", ws / "templates" / "societies")
-    (ws / "bib").mkdir()
-    (ws / "bib" / "references.bib").write_text("@article{k1, author={A}, title={T}, year={2026}}\n", encoding="utf-8")
+    (ws / "projects" / "demo" / "shared" / "bib").mkdir(parents=True)
+    (ws / "projects" / "demo" / "shared" / "bib" / "references.bib").write_text(
+        "@article{k1, author={A}, title={T}, year={2026}}\n", encoding="utf-8"
+    )
 
     p_dir = ws / "projects" / "demo" / "papers" / "p1"
     (p_dir / "src").mkdir(parents=True)

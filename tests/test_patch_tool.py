@@ -6,7 +6,7 @@ import subprocess
 from pathlib import Path
 import pytest
 from mcp.server.mcpserver import MCPServer
-from services.mcp_hub.tools.patch_tool import PatchTool, normalize_newlines
+from backend.mcp_hub.tools.patch_tool import PatchTool, normalize_newlines
 
 
 @pytest.fixture

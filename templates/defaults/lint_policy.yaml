@@ -1,0 +1,28 @@
+# config/lint_policy.yaml - 汎用論文執筆システム 決定論的ガード設定 (strict フェーズ用)
+# 他ドメイン・他学会へ移植する際は、このファイルの許容用語や表上限を調整してください。
+
+# 造語検知 (TERM_DRIFT) から除外する承認済み専門用語リスト
+# (00_abstract.md および context/anchor.json 内の用語は自動登録されます)
+allowed_terms: []
+
+# 章役割ごとの Markdown 表の上限数 (超過時は MAJOR 警告)
+table_limits_by_role:
+  abstract: 0
+  introduction: 0
+  related_work: 0
+  proposed_method: 1
+  implementation: 1
+  evaluation: 2
+  conclusion: 0
+  acknowledgements: 0
+  default: 1
+
+# 過大テーブル警告の閾値 (2段組レイアウト崩れ・文字化け予防)
+max_table_columns: 5
+max_table_avg_cell_chars: 25
+
+# 造語候補とみなす連続漢字文字数の最小値
+long_kanji_threshold: 7
+
+# Introduction の subsection / 章立て案内を警告するページ上限
+compact_page_threshold: 6

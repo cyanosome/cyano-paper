@@ -5,8 +5,8 @@ from pathlib import Path
 import pytest
 from mcp.server.mcpserver import MCPServer
 
-from services.mcp_hub.tools.git_tool import GitTool
-from services.mcp_hub.registry import ToolRegistry
+from backend.mcp_hub.tools.git_tool import GitTool
+from backend.mcp_hub.registry import ToolRegistry
 
 
 @pytest.fixture

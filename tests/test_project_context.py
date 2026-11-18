@@ -4,16 +4,16 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-from scripts.audit_paper import PaperAuditor
-from scripts.build_latex import _collect_source_files
-from scripts.knowledge_bridge import build_injection_context
-from scripts.project_context import resolve_paper_context
+from backend.engine.audit.audit_paper import PaperAuditor
+from backend.engine.build.build_latex import _collect_source_files
+from backend.engine.bridge.knowledge_bridge import build_injection_context
+from backend.engine.context.project_context import resolve_paper_context
 
 
 def _copy_real_schema(ws: Path) -> None:
     real_repo = Path(__file__).resolve().parent.parent
-    schema_src = real_repo / "context" / "schema" / "anchor.schema.json"
-    schema_dst = ws / "context" / "schema" / "anchor.schema.json"
+    schema_src = real_repo / "templates" / "schemas" / "anchor.schema.json"
+    schema_dst = ws / "templates" / "schemas" / "anchor.schema.json"
     schema_dst.parent.mkdir(parents=True, exist_ok=True)
     if schema_src.exists():
         schema_dst.write_text(schema_src.read_text(encoding="utf-8"), encoding="utf-8")
@@ -21,7 +21,7 @@ def _copy_real_schema(ws: Path) -> None:
 
 def _minimal_anchor(title: str) -> dict:
     real_repo = Path(__file__).resolve().parent.parent
-    sample_anchor = real_repo / "context" / "anchor.sample.json"
+    sample_anchor = real_repo / "projects" / "course-navi" / "papers" / "sig-dbs-2026" / "anchor.sample.json"
     data = json.loads(sample_anchor.read_text(encoding="utf-8"))
     data["paper_metadata"]["title_ja"] = title
     return data

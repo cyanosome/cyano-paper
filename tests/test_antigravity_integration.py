@@ -15,8 +15,8 @@ import json
 from pathlib import Path
 import pytest
 
-from scripts.setup_subagents import verify_subagents, export_subagent_definitions
-from scripts.check_infra import check_mcp_health, get_container_status
+from cli.setup.setup_subagents import verify_subagents, export_subagent_definitions
+from cli.setup.check_infra import check_mcp_health, get_container_status
 
 
 @pytest.fixture

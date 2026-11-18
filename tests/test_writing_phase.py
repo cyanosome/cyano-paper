@@ -18,9 +18,9 @@ from pathlib import Path
 import pytest
 from mcp.server.mcpserver import MCPServer
 
-from scripts.audit_paper import PaperAuditor, ChapterBudget
-from services.mcp_hub.tools.pandoc_tool import PandocTool
-from orchestrator.state_machine import ConvergenceOrchestrator
+from backend.engine.audit.audit_paper import PaperAuditor, ChapterBudget
+from backend.mcp_hub.tools.pandoc_tool import PandocTool
+from backend.engine.orchestrator.state_machine import ConvergenceOrchestrator
 
 
 def test_audit_paper_phase_behavior(tmp_path: Path) -> None:

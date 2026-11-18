@@ -8,7 +8,7 @@ from pathlib import Path
 
 import pytest
 
-from scripts.index_git_history import (
+from backend.engine.bridge.index_git_history import (
     GitCommit,
     extract_milestones,
     generate_history_markdown,
@@ -128,7 +128,7 @@ def test_cli_dry_run_execution():
     """CLI --dry-run オプションの動作検証"""
     import os
 
-    script_path = Path(__file__).resolve().parent.parent / "scripts" / "index_git_history.py"
+    script_path = Path(__file__).resolve().parent.parent / "backend" / "engine" / "bridge" / "index_git_history.py"
     cmd = [sys.executable, str(script_path), "--dry-run"]
     env = {**os.environ, "PYTHONIOENCODING": "utf-8"}
     result = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", errors="replace", env=env)
@@ -142,7 +142,7 @@ def test_cli_json_execution():
     """CLI --json --dry-run オプションの動作検証"""
     import os
 
-    script_path = Path(__file__).resolve().parent.parent / "scripts" / "index_git_history.py"
+    script_path = Path(__file__).resolve().parent.parent / "backend" / "engine" / "bridge" / "index_git_history.py"
     cmd = [sys.executable, str(script_path), "--json", "--dry-run", "--max-commits", "5"]
     env = {**os.environ, "PYTHONIOENCODING": "utf-8"}
     result = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", errors="replace", env=env)

@@ -1,0 +1,83 @@
+# config/evaluation_schema.yaml - 実験DB・メトリクス突合・グラフ描画スキーマ設定
+# 他研究プロジェクトへ展開する際は、projects/<project_id>/evaluation_schema.yaml に
+# 本ファイルをコピーしてテーブル名・許可指標・プロット定義を差し替えてください。
+
+required_tables:
+  - phase2_pareto_results
+  - phase2_category_results
+
+allowed_tables:
+  - phase2_pareto_results
+  - phase2_category_results
+
+blocked_legacy_experiment_ids:
+  - exp_course_navi_01
+
+blocked_legacy_tables:
+  - benchmark_results
+
+blocked_legacy_metrics:
+  - avg_latency_sec
+  - feasibility_rate
+  - relevance_score
+  - api_calls
+
+allowed_metrics_by_table:
+  phase2_pareto_results:
+    - prereq_satisfaction_rate
+    - semantic_relevance_ndcg10
+    - latency_med_ms
+  phase2_category_results:
+    - recall_at_5
+    - ndcg_at_5
+    - recall_at_10
+    - ndcg_at_10
+    - pvr_at_10
+    - ppc_at_10
+    - csr_at_10
+    - forbidden_at_10
+    - latency_med_ms
+
+metric_aliases:
+  latency_reduction_ratio: [latency, 実行時間, 処理時間, 短縮, 削減, レイテンシ]
+  pruned_nodes_count: [pruned, 枝刈り, プルーニング, 早期枝刈り]
+  constraint_satisfaction_rate: [constraint, 制約充足率, 充足率, feasibility]
+  qualitative_interview_evaluation: [interview, インタビュー, 質的, 試用, プロトタイプ, アンケート]
+
+figures:
+  - id: eval_retrieval_comparison
+    output_path: assets/eval_retrieval_comparison.png
+    table: phase2_category_results
+    group_col: category_id
+    condition_col: condition_id
+    groups:
+      - id: Cat1
+        label: "Cat 1\n(Abstract Theme)"
+      - id: Cat2
+        label: "Cat 2\n(Attribute Filter)"
+      - id: Cat3
+        label: "Cat 3\n(Prereq Order)"
+      - id: Cat4
+        label: "Cat 4\n(Alternative Search)"
+    conditions:
+      - id: C1_pg_pure_vector
+        label: "C1: Vector Baseline (pgvector)"
+      - id: C2_pg_vector_metadata
+        label: "C2: Metadata Baseline (pgvector+SQL)"
+      - id: C3_neo4j_pure_graph
+        label: "C3: Pure Graph (Neo4j Cypher)"
+      - id: C4_neo4j_vector_only
+        label: "C4: Vector Control (Neo4j Vector)"
+      - id: C5_neo4j_hybrid_graphrag
+        label: "C5: Proposed Hybrid GraphRAG"
+    panels:
+      - metric: ndcg_at_10
+        title: "(a) Semantic Relevance (nDCG@10)"
+        ylabel: "nDCG@10"
+        ylim: [0.0, 1.15]
+        label_min_value: 0.0
+      - metric: ppc_at_10
+        title: "(b) Prerequisite Path Coverage (PPC@10)"
+        ylabel: "PPC@10"
+        ylim: [0.0, 1.15]
+        label_min_value: 0.01

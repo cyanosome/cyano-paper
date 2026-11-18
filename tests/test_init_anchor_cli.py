@@ -1,4 +1,4 @@
-# tests/test_init_anchor_cli.py - scripts/init_anchor.py CLI 単体テスト
+# tests/test_init_anchor_cli.py - backend/engine/bridge/init_anchor.py CLI 単体テスト
 from __future__ import annotations
 
 import json
@@ -15,7 +15,7 @@ def repo_root() -> Path:
 
 
 def run_cli(*args: str, repo_root: Path) -> subprocess.CompletedProcess[str]:
-    cmd = [sys.executable, str(repo_root / "scripts" / "init_anchor.py")] + list(args)
+    cmd = [sys.executable, str(repo_root / "backend" / "engine" / "bridge" / "init_anchor.py")] + list(args)
     env = dict(os.environ)
     env["PYTHONIOENCODING"] = "utf-8"
     env["PYTHONUTF8"] = "1"
@@ -39,10 +39,10 @@ def test_cli_scaffold_dry_run(repo_root: Path):
 
 
 def test_cli_from_proposal_dry_run(repo_root: Path):
-    """--from-proposal context/research_context.md --dry-run の検証"""
+    """--from-proposal projects/course-navi/shared/context/research_context.md --dry-run の検証"""
     res = run_cli(
         "--from-proposal",
-        "context/research_context.md",
+        "projects/course-navi/shared/context/research_context.md",
         "--dry-run",
         repo_root=repo_root,
     )
@@ -52,10 +52,10 @@ def test_cli_from_proposal_dry_run(repo_root: Path):
 
 
 def test_cli_validate_existing_sample(repo_root: Path):
-    """--validate context/anchor.sample.json の検証"""
+    """--validate projects/course-navi/papers/sig-dbs-2026/anchor.sample.json の検証"""
     res = run_cli(
         "--validate",
-        "context/anchor.sample.json",
+        "projects/course-navi/papers/sig-dbs-2026/anchor.sample.json",
         repo_root=repo_root,
     )
     assert res.returncode == 0
@@ -83,7 +83,7 @@ def test_cli_file_generation_and_overwrite_protection(repo_root: Path):
         # 1. 新規ファイル作成
         res1 = run_cli(
             "--from-proposal",
-            "context/research_context.md",
+            "projects/course-navi/shared/context/research_context.md",
             "--output",
             str(out_file),
             repo_root=repo_root,
@@ -92,7 +92,7 @@ def test_cli_file_generation_and_overwrite_protection(repo_root: Path):
         assert out_file.exists()
 
         # scripts/validate_anchor.py で独立検証
-        val_cmd = [sys.executable, str(repo_root / "scripts" / "validate_anchor.py"), str(out_file)]
+        val_cmd = [sys.executable, str(repo_root / "backend" / "engine" / "guards" / "validate_anchor.py"), str(out_file)]
         env = dict(os.environ)
         env["PYTHONIOENCODING"] = "utf-8"
         val_res = subprocess.run(val_cmd, cwd=repo_root, capture_output=True, text=True, encoding="utf-8", env=env)

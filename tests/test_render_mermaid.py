@@ -8,7 +8,7 @@ from unittest.mock import patch
 
 import pytest
 
-from scripts.render_mermaid import (
+from backend.engine.build.render_mermaid import (
     compute_mermaid_hash,
     parse_mermaid_attributes,
     preprocess_markdown_files,
@@ -62,7 +62,7 @@ def test_cache_hit_skips_rendering(tmp_path: Path):
         "詳細は @fig:arch を参照。\n"
     )
 
-    with patch("scripts.render_mermaid.render_mermaid_to_png") as mock_render:
+    with patch("backend.engine.build.render_mermaid.render_mermaid_to_png") as mock_render:
         transformed, count = transform_markdown_content(
             md_text, workspace_root=workspace, cache_dir=cache_dir
         )
@@ -130,7 +130,7 @@ def test_preprocess_zero_overhead_when_no_mermaid(tmp_path: Path):
 def test_fallback_on_render_failure(tmp_path: Path):
     """レンダリング失敗時はクラッシュせず元の Mermaid ブロックを維持すること"""
     md_text = '```mermaid {#fig:fail caption="失敗テスト"}\nflowchart LR\n    A --> B\n```'
-    with patch("scripts.render_mermaid.render_mermaid_to_png", return_value=False):
+    with patch("backend.engine.build.render_mermaid.render_mermaid_to_png", return_value=False):
         transformed, count = transform_markdown_content(md_text, workspace_root=tmp_path)
     assert count == 0
     assert transformed == md_text

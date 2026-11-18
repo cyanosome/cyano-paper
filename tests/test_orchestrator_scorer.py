@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 import pytest
-from orchestrator.scorer import DefectScorer, FindingItem
+from backend.engine.orchestrator.scorer import DefectScorer, FindingItem
 
 
 def test_score_calculation_weights():

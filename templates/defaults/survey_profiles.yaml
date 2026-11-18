@@ -1,0 +1,40 @@
+# config/survey_profiles.yaml - 文献サーベイ・新規性比較軸プロファイル設定
+# 他プロジェクトへ展開する際は、projects/<project_id>/survey_profiles.yaml を配置して上書きできます。
+
+theme_profiles:
+  ch1_defensive_choice:
+    label: "第1章(1.1): 選択過負荷・損失回避・防衛的選択の理論的根拠"
+    expansion_terms: "choice overload loss aversion decision making higher education"
+    usage_guide: "数千科目の選択肢における認知負荷・損失回避（楽単等の満足化行動）を説明する理論的根拠として引用する。"
+  ch1_search_friction_asymmetry:
+    label: "第1章(1.2): 探索摩擦・情報採餌・専門知識の非対称性"
+    expansion_terms: "information foraging search cost cognitive load curriculum syllabus"
+    usage_guide: "シラバス公開済みでも点情報と系統図PDFの照合コスト（探索摩擦）や知識の非対称性により意思決定が阻害される論拠として引用する。"
+  ch1_higher_ed_advising:
+    label: "第1章(1.1-1.3): 大学教育における履修選択・アカデミックアドバイジング"
+    expansion_terms: "academic advising course selection university curriculum planning student"
+    usage_guide: "高等教育における履修計画支援・カリキュラム構造把握の重要性と現行RDBシラバス検索の限界を示す根拠として引用する。"
+  ch2_course_recommendation:
+    label: "第2章(2.1): シラバス検索・視覚的/対話的履修推薦システム"
+    expansion_terms: "course recommendation system university syllabus interactive"
+    usage_guide: "第2章2.1節および比較において、単一科目推薦と構造的経路探索の差分を論じる先行研究として位置づける。"
+  ch2_hybrid_graphrag_rrf:
+    label: "第2章(2.2)・第3章: カリキュラム知識グラフ・GraphRAG・RRF順位統合"
+    expansion_terms: "knowledge graph retrieval augmented generation reciprocal rank fusion prerequisite"
+    usage_guide: "第2章2.2節および第3章のアルゴリズム的正当性と先行手法との構造的差異を示す。"
+  ch2_explainable_ai:
+    label: "第2章(2.3): 説明可能推薦(XAI)・根拠提示・ハルシネーション抑制"
+    expansion_terms: "explainable recommendation why explanations LLM hallucination education"
+    usage_guide: "第2章2.3節において、説明生成と根拠照合の設計差を位置づける。"
+  general:
+    label: "汎用学術検索（第1・2章共通）"
+    expansion_terms: ""
+    usage_guide: "クエリに直接合致する先行研究・理論文献として書誌と要約を精査して引用する。"
+
+our_position:
+  data_modality: "履修系統図DAG + シラバス知識グラフ"
+  retrieval_arch: "ベクトル×グラフトラバース (ハイブリッド)"
+  interaction: "LLM対話探索 (根拠パス付き提示)"
+  evaluation: "制約充足率実測 + 定量比較"
+  defense_template: "anchor.json の主貢献に基づき、前提条件と適用範囲の差異を客観的に記述する。"
+  combinatorial_summary: "『履修系統図DAGとベクトル検索の統合ハイブリッド方式』および検証範囲の差異として誠実にスコープ定義する。"

@@ -8,15 +8,15 @@ from pathlib import Path
 import pytest
 from mcp.server.mcpserver import MCPServer
 
-from agents.rbac import RBACEnforcer, RBACPermissionError
-from services.mcp_hub.registry import ToolRegistry
-from services.mcp_hub.tools.bibtex_tool import parse_bib_entries
-from services.mcp_hub.tools.literature_survey_tool import (
+from backend.engine.guards.rbac import RBACEnforcer, RBACPermissionError
+from backend.mcp_hub.registry import ToolRegistry
+from backend.mcp_hub.tools.bibtex_tool import parse_bib_entries
+from backend.mcp_hub.tools.literature_survey_tool import (
     LiteratureSurveyTool,
     build_deterministic_citation_key,
     normalize_title_for_dedup,
 )
-from services.mcp_hub.tools.novelty_tool import NoveltyTool, normalize_doi, strip_jats_xml
+from backend.mcp_hub.tools.novelty_tool import NoveltyTool, normalize_doi, strip_jats_xml
 
 
 @pytest.fixture

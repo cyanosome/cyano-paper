@@ -7,7 +7,7 @@ import json
 from pathlib import Path
 import pytest
 
-from scripts.check_antigravity import EXPECTED_AGENTS, EXPECTED_TOOLS, check_ls_health, check_mcp_states, check_plugins_and_agents
+from cli.setup.check_antigravity import EXPECTED_AGENTS, EXPECTED_TOOLS, check_ls_health, check_mcp_states, check_plugins_and_agents
 
 ROOT = Path(__file__).resolve().parent.parent
 

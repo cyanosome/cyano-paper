@@ -9,12 +9,12 @@
 from pathlib import Path
 import pytest
 
-from agents.rbac import (
+from backend.engine.guards.rbac import (
     ProtectedPathViolationError,
     RBACEnforcer,
     RBACPermissionError,
 )
-from agents.subagents import (
+from cli.setup.subagents_config import (
     create_subagent_definitions,
     get_subagent_specs,
     load_prompt,
@@ -115,7 +115,7 @@ class TestSectionDrafterPermissions:
         # bib/references.bib は forbidden_paths に該当
         assert enforcer.check_path_permission(role, "bib/references.bib", is_write=True) is False
         # context/schema は forbidden_paths に該当
-        assert enforcer.check_path_permission(role, "context/schema/anchor.schema.json", is_write=True) is False
+        assert enforcer.check_path_permission(role, "templates/schemas/anchor.schema.json", is_write=True) is False
 
 
 class TestPeerReviewerPermissions:

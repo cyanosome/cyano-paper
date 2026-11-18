@@ -6,7 +6,7 @@ import subprocess
 from pathlib import Path
 import pytest
 
-from orchestrator.scope_calibrator import ScopeCalibrator, CalibrationPatch
+from backend.engine.orchestrator.scope_calibrator import ScopeCalibrator, CalibrationPatch
 
 
 @pytest.fixture

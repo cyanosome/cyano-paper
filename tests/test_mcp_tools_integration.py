@@ -3,9 +3,9 @@ from __future__ import annotations
 
 from pathlib import Path
 import pytest
-from services.mcp_hub.config import MCPServerSettings
-from services.mcp_hub.registry import ToolRegistry
-from services.mcp_hub.server import create_mcp_server
+from backend.mcp_hub.config import MCPServerSettings
+from backend.mcp_hub.registry import ToolRegistry
+from backend.mcp_hub.server import create_mcp_server
 
 
 @pytest.fixture

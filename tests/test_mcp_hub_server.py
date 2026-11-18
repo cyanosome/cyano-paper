@@ -6,9 +6,9 @@ from pathlib import Path
 import pytest
 import httpx
 
-from services.mcp_hub.config import MCPServerSettings
-from services.mcp_hub.registry import ToolRegistry, BaseTool
-from services.mcp_hub.server import create_mcp_server, get_starlette_app
+from backend.mcp_hub.config import MCPServerSettings
+from backend.mcp_hub.registry import ToolRegistry, BaseTool
+from backend.mcp_hub.server import create_mcp_server, get_starlette_app
 from mcp.server.mcpserver import MCPServer
 
 

@@ -6,8 +6,8 @@ import json
 from pathlib import Path
 import pytest
 
-from scripts.validate_anchor import validate_anchor_data, validate_anchor_file
-from scripts.audit_paper import PaperAuditor
+from backend.engine.guards.validate_anchor import validate_anchor_data, validate_anchor_file
+from backend.engine.audit.audit_paper import PaperAuditor
 
 
 @pytest.fixture
@@ -17,22 +17,22 @@ def repo_root() -> Path:
 
 @pytest.fixture
 def sample_anchor_data(repo_root: Path) -> dict:
-    anchor_path = repo_root / "context" / "anchor.sample.json"
+    anchor_path = repo_root / "projects" / "course-navi" / "papers" / "sig-dbs-2026" / "anchor.sample.json"
     with open(anchor_path, "r", encoding="utf-8") as f:
         return json.load(f)
 
 
 @pytest.fixture
 def anchor_schema(repo_root: Path) -> dict:
-    schema_path = repo_root / "context" / "schema" / "anchor.schema.json"
+    schema_path = repo_root / "templates" / "schemas" / "anchor.schema.json"
     with open(schema_path, "r", encoding="utf-8") as f:
         return json.load(f)
 
 
 def test_sample_anchor_valid(repo_root: Path):
     """context/anchor.sample.json がスキーマおよびセマンティック規則に完全に適合すること"""
-    anchor_path = repo_root / "context" / "anchor.sample.json"
-    schema_path = repo_root / "context" / "schema" / "anchor.schema.json"
+    anchor_path = repo_root / "projects" / "course-navi" / "papers" / "sig-dbs-2026" / "anchor.sample.json"
+    schema_path = repo_root / "templates" / "schemas" / "anchor.schema.json"
 
     is_valid, errors = validate_anchor_file(anchor_path, schema_path)
     assert is_valid, f"Validation failed with errors: {errors}"
@@ -41,8 +41,8 @@ def test_sample_anchor_valid(repo_root: Path):
 
 def test_production_anchor_valid(repo_root: Path):
     """本番用 context/anchor.json (Milestone 6.1) がスキーマおよびセマンティック規則に完全に適合すること"""
-    anchor_path = repo_root / "context" / "anchor.json"
-    schema_path = repo_root / "context" / "schema" / "anchor.schema.json"
+    anchor_path = repo_root / "projects" / "course-navi" / "papers" / "sig-dbs-2026" / "anchor.json"
+    schema_path = repo_root / "templates" / "schemas" / "anchor.schema.json"
 
     assert anchor_path.exists(), "context/anchor.json が存在しません"
     is_valid, errors = validate_anchor_file(anchor_path, schema_path)
@@ -63,7 +63,7 @@ def test_production_anchor_valid(repo_root: Path):
         assert required_sym in symbols, f"必須記号 {required_sym} が global_notation_table に含まれていません"
 
     # anchor.sample.json と anchor.json の厳密一致を検証
-    sample_path = repo_root / "context" / "anchor.sample.json"
+    sample_path = repo_root / "projects" / "course-navi" / "papers" / "sig-dbs-2026" / "anchor.sample.json"
     with open(sample_path, "r", encoding="utf-8") as f:
         sample_data = json.load(f)
     assert sample_data == data, "context/anchor.sample.json は context/anchor.json と厳密に同一である必要があります"
@@ -136,8 +136,10 @@ def test_audit_paper_integrates_anchor(repo_root: Path, tmp_path: Path):
     # 1. 正常系: sample_src と anchor.sample.json
     auditor = PaperAuditor(
         repo_root=repo_root,
-        target_dir="sample_src",
-        anchor_file="context/anchor.sample.json",
+        project_id="course-navi",
+        paper_id="sig-dbs-2026",
+        target_dir="drafts",
+        anchor_file="anchor.sample.json",
     )
     auditor.run_audit()
     info_anchor = [f for f in auditor.findings if f.category == "アンカー契約整合"]

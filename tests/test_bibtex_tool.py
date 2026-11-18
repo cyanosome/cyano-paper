@@ -4,7 +4,7 @@ from __future__ import annotations
 from pathlib import Path
 import pytest
 from mcp.server.mcpserver import MCPServer
-from services.mcp_hub.tools.bibtex_tool import BibTeXTool, parse_bib_entries
+from backend.mcp_hub.tools.bibtex_tool import BibTeXTool, parse_bib_entries
 
 
 @pytest.fixture

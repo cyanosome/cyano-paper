@@ -8,13 +8,13 @@ from pathlib import Path
 
 from mcp.server.mcpserver import MCPServer
 
-from orchestrator.triangular_aligner import TriangularAligner
-from scripts.generate_eval_figures import generate_evaluation_figures
-from scripts.index_git_history import resolve_repo_path
-from scripts.index_system_assets import generate_system_overview
-from scripts.project_context import resolve_target_code_repo
-from services.mcp_hub.tools.git_tool import GitTool
-from services.mcp_hub.tools.metrics_tool import MetricsTool
+from backend.engine.orchestrator.triangular_aligner import TriangularAligner
+from backend.engine.build.generate_eval_figures import generate_evaluation_figures
+from backend.engine.bridge.index_git_history import resolve_repo_path
+from backend.engine.bridge.index_system_assets import generate_system_overview
+from backend.engine.context.project_context import resolve_target_code_repo
+from backend.mcp_hub.tools.git_tool import GitTool
+from backend.mcp_hub.tools.metrics_tool import MetricsTool
 
 
 def _init_dummy_git_repo(repo_dir: Path) -> None:

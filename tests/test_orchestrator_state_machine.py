@@ -7,8 +7,8 @@ import sqlite3
 from pathlib import Path
 import pytest
 
-from orchestrator.scorer import DefectScorer
-from orchestrator.state_machine import ConvergenceOrchestrator, OrchestratorState
+from backend.engine.orchestrator.scorer import DefectScorer
+from backend.engine.orchestrator.state_machine import ConvergenceOrchestrator, OrchestratorState
 
 
 @pytest.fixture
@@ -33,8 +33,8 @@ def temp_orchestrator_env(tmp_path: Path) -> Path:
     repo_root = Path(__file__).resolve().parent.parent
 
     # スキーマおよびアンカーのコピー
-    real_schema = repo_root / "context" / "schema" / "anchor.schema.json"
-    real_anchor = repo_root / "context" / "anchor.sample.json"
+    real_schema = repo_root / "templates" / "schemas" / "anchor.schema.json"
+    real_anchor = repo_root / "projects" / "course-navi" / "papers" / "sig-dbs-2026" / "anchor.sample.json"
     if real_schema.exists():
         (schema_dir / "anchor.schema.json").write_text(real_schema.read_text(encoding="utf-8"), encoding="utf-8")
     anchor_data = {}
@@ -58,7 +58,7 @@ def temp_orchestrator_env(tmp_path: Path) -> Path:
     )
 
     # 実験DB
-    real_db = repo_root / "data" / "experiments.db"
+    real_db = repo_root / "projects" / "course-navi" / "shared" / "experiments.db"
     if real_db.exists():
         shutil.copy(real_db, data_dir / "experiments.db")
 

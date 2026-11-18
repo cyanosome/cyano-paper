@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from scripts.lint_guards import (
+from backend.engine.guards.lint_guards import (
     LintPolicy,
     check_coined_terms,
     check_excessive_tables_and_structure,
@@ -141,9 +141,9 @@ def test_infer_chapter_role_and_load_policy(tmp_path: Path):
     assert infer_chapter_role("04_evaluation.md") == "evaluation"
     assert infer_chapter_role("02_related_work.md") == "related_work"
 
-    cfg_dir = tmp_path / "config"
-    cfg_dir.mkdir()
-    (cfg_dir / "lint_policy.yaml").write_text(
+    tpl_dir = tmp_path / "templates" / "defaults"
+    tpl_dir.mkdir(parents=True)
+    (tpl_dir / "lint_policy.yaml").write_text(
         "allowed_terms:\n  - テスト承認用語\ntable_limits_by_role:\n  related_work: 1\nlong_kanji_threshold: 8\n",
         encoding="utf-8",
     )

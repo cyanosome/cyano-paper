@@ -6,29 +6,29 @@ from pathlib import Path
 import pytest
 from mcp.server.mcpserver import MCPServer
 
-from agents.rbac import ProtectedPathViolationError, RBACEnforcer
-from scripts.audit_citations_report import (
+from backend.engine.guards.rbac import ProtectedPathViolationError, RBACEnforcer
+from backend.engine.audit.audit_citations_report import (
     generate_citation_audit_data,
     write_citation_audit_report,
 )
-from scripts.audit_paper import PaperAuditor
-from scripts.verify_citations import approve_keys
-from services.mcp_hub.tools.bibtex_tool import BibTeXTool, get_citation_mode, set_citation_mode
-from services.mcp_hub.tools.literature_survey_tool import LiteratureSurveyTool
-from services.mcp_hub.tools.novelty_tool import NoveltyTool
-from services.mcp_hub.tools.patch_tool import PatchTool
+from backend.engine.audit.audit_paper import PaperAuditor
+from backend.engine.bridge.verify_citations import approve_keys
+from backend.mcp_hub.tools.bibtex_tool import BibTeXTool, get_citation_mode, set_citation_mode
+from backend.mcp_hub.tools.literature_survey_tool import LiteratureSurveyTool
+from backend.mcp_hub.tools.novelty_tool import NoveltyTool
+from backend.mcp_hub.tools.patch_tool import PatchTool
 
 
 @pytest.fixture
 def temp_bib_workspace(tmp_path: Path) -> Path:
     """2層 BibTeX テスト用の独立ワークスペースを構築する"""
-    for d in ["bib", "config", "sample_src", "context/schema", "data", "reports"]:
+    for d in ["bib", "config", "sample_src", "context", "templates/schemas", "data", "reports"]:
         (tmp_path / d).mkdir(parents=True, exist_ok=True)
 
     repo_root = Path(__file__).resolve().parent.parent
     # RBAC とアンカー資産のコピー
-    shutil.copy(repo_root / "context" / "schema" / "anchor.schema.json", tmp_path / "context" / "schema" / "anchor.schema.json")
-    shutil.copy(repo_root / "context" / "anchor.sample.json", tmp_path / "context" / "anchor.sample.json")
+    shutil.copy(repo_root / "templates" / "schemas" / "anchor.schema.json", tmp_path / "templates" / "schemas" / "anchor.schema.json")
+    shutil.copy(repo_root / "projects" / "course-navi" / "papers" / "sig-dbs-2026" / "anchor.sample.json", tmp_path / "context" / "anchor.sample.json")
 
     # target_conf.yaml
     (tmp_path / "config" / "target_conf.yaml").write_text(
@@ -122,7 +122,7 @@ def temp_bib_workspace(tmp_path: Path) -> Path:
 def test_verified_references_bib_protected_by_rbac(temp_bib_workspace: Path):
     """全ロールが bib/verified_references.bib へ書き込めないこと（ProtectedPathViolationError）"""
     repo_root = Path(__file__).resolve().parent.parent
-    enforcer = RBACEnforcer(matrix_path=repo_root / "agents" / "rbac_matrix.yaml", workspace_root=repo_root)
+    enforcer = RBACEnforcer(matrix_path=repo_root / ".agents" / "rbac_matrix.yaml", workspace_root=repo_root)
 
     for role in ["survey_specialist", "section_drafter", "peer_reviewer", "area_chair"]:
         with pytest.raises(ProtectedPathViolationError):
@@ -140,7 +140,7 @@ def test_verified_references_bib_protected_by_rbac(temp_bib_workspace: Path):
 def test_rbac_denies_set_citation_mode_for_subagents():
     """サブエージェントが勝手に citation_mode を変更できないこと"""
     repo_root = Path(__file__).resolve().parent.parent
-    enforcer = RBACEnforcer(matrix_path=repo_root / "agents" / "rbac_matrix.yaml", workspace_root=repo_root)
+    enforcer = RBACEnforcer(matrix_path=repo_root / ".agents" / "rbac_matrix.yaml", workspace_root=repo_root)
 
     assert enforcer.check_tool_permission("area_chair", "bibtex_set_citation_mode") is True
     for sub_role in ["survey_specialist", "section_drafter", "peer_reviewer"]:

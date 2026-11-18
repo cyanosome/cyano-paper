@@ -4,7 +4,7 @@ from __future__ import annotations
 from pathlib import Path
 import pytest
 from mcp.server.mcpserver import MCPServer
-from services.mcp_hub.tools.pandoc_tool import PandocTool
+from backend.mcp_hub.tools.pandoc_tool import PandocTool
 
 
 @pytest.fixture
@@ -136,7 +136,7 @@ def test_pdf_figure_dimensions_within_page_bounds(pandoc_tool: PandocTool):
 def test_shell_scripts_use_lf_line_endings(repo_root: Path):
     """Docker / Linux で実行されるシェルスクリプトが LF 改行であることを検証"""
     sh_files = [
-        repo_root / "docker" / "pandoc" / "entrypoint.sh",
+        repo_root / "infra" / "docker" / "pandoc" / "entrypoint.sh",
         *(repo_root / "scripts").rglob("*.sh"),
     ]
     for sh_path in sh_files:
