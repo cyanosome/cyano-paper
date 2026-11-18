@@ -215,25 +215,28 @@ class PandocTool(BaseTool):
             bib_path = resolve_active_bib_path(self.workspace_root)
             bib_count = len(re.findall(r"@\w+\{", bib_path.read_text(encoding="utf-8"))) if bib_path.exists() else 14
 
-            # ADR-0012 幾何学物理行数モデル (1行26文字、段落末尾空き率約12%考慮 → 実効約22.9文字/行)
-            chars_per_line = 26.0 * 0.88
+            # 学会プロファイルに基づく幾何学物理行数モデル
+            from scripts.society_profile import load_society_profile
+            profile = load_society_profile(self.workspace_root)
+            chars_per_line = profile.chars_per_line
             text_lines = total_chars / chars_per_line
-            header_lines = 35.0
-            ref_lines = bib_count * 2.5
-            heading_lines = (sec_count * 3.5) + (subsec_count * 2.5)
-            fig_lines = (fig_count * 13.0) + (wide_fig_count * 28.0)
-            tbl_lines = (tbl_count * 11.0) + (wide_tbl_count * 22.0)
-            eq_lines = eq_count * 3.0
+            header_lines = profile.header_lines
+            ref_lines = bib_count * profile.ref_lines_per_entry
+            heading_lines = (sec_count * profile.sec_heading_lines) + (subsec_count * profile.subsec_heading_lines)
+            fig_lines = (fig_count * profile.fig_lines) + (wide_fig_count * profile.wide_fig_lines)
+            tbl_lines = (tbl_count * profile.tbl_lines) + (wide_tbl_count * profile.wide_tbl_lines)
+            eq_lines = eq_count * profile.eq_lines
 
             total_physical_lines = text_lines + header_lines + ref_lines + heading_lines + fig_lines + tbl_lines + eq_lines
-            est_pages = round(total_physical_lines / 94.0, 2)
-            page_limit = 6.0
+            est_pages = round(total_physical_lines / profile.lines_per_page, 2)
+            page_limit = float(profile.max_pages)
+            max_lines = profile.max_lines
 
             is_ideation = current_phase == "ideation"
             if est_pages > page_limit:
                 status = "超過 (OVER_BUDGET)"
                 phase_status = "発散記述中 (IDEATION_DRAFT)" if is_ideation else "超過 (OVER_BUDGET)"
-            elif est_pages < 4.8:
+            elif est_pages < profile.min_recommended_pages:
                 status = "不足 (UNDER_BUDGET)"
                 phase_status = "アイデア構築中 (IDEATION_IN_PROGRESS)" if is_ideation else "不足 (UNDER_BUDGET)"
             else:
@@ -243,10 +246,10 @@ class PandocTool(BaseTool):
             if is_ideation:
                 msg = (
                     f"[Ideation Phase: アイデア優先] 推定 {est_pages} ページ / 目安 {page_limit} ページ "
-                    f"(物理行数 {round(total_physical_lines, 1)}/564行) - バジェット超過による減点は無効化されています。アイデアの充実・具体化を継続してください。"
+                    f"(物理行数 {round(total_physical_lines, 1)}/{max_lines}行) - バジェット超過による減点は無効化されています。アイデアの充実・具体化を継続してください。"
                 )
             else:
-                msg = f"推定 {est_pages} ページ / 上限 {page_limit} ページ (物理行数 {round(total_physical_lines, 1)}/564行) - 判定: {status}"
+                msg = f"推定 {est_pages} ページ / 上限 {page_limit} ページ (物理行数 {round(total_physical_lines, 1)}/{max_lines}行) - 判定: {status}"
 
             return {
                 "success": True,

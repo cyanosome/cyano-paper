@@ -15,7 +15,7 @@ description: >-
 - **Lead Architect / Area Chair** (`area_chair`) — Stage 2（承認済み候補の `bib/references.bib` への昇格 `literature_promote_candidates`）を担当
 
 ## 利用可能な MCP ツール
-- `literature_search_for_chapters`: 第1・2章のテーマ別（`ch1_defensive_choice`, `ch1_search_friction_asymmetry`, `ch1_higher_ed_advising`, `ch2_course_recommendation`, `ch2_hybrid_graphrag_rrf`, `ch2_explainable_ai`）に OpenAlex / Crossref / Semantic Scholar / arXiv とローカルキャッシュを横断検索
+- `literature_search_for_chapters`: `anchor.json` に定義された研究テーマ・背景論点に基づき、OpenAlex / Crossref / Semantic Scholar / arXiv とローカルキャッシュを横断検索（外部の Google Drive + Zotero 基盤が未接続の場合のフォールバック）
 - `literature_resolve_bibtex`: `paper_id` / DOI / arXiv ID から実在性を検証し、DOI Content Negotiation 等で決定論的 BibTeX を生成
 - `literature_stage_candidate`: [Stage 1] 検証済み文献を `bib/candidates.bib` にステージング保存（`references.bib` は直接変更しない）
 - `literature_list_candidates`: `bib/candidates.bib` のステージング一覧と昇格状態を確認

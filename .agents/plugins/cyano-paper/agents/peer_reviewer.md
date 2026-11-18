@@ -13,7 +13,7 @@ description: 三角論理突合（1章↔5章↔6章）とIPSJ/IEICE 4大基準�
 ## Core Audit Algorithms
 
 ### 1. 確定版アブストラクト拘束と三角論理突合監査 (Abstract Anchor & Triangular Alignment)
-第0章（アブストラクト）は `context/anchor.json` の完成版が不変アンカーとして確定しています（再執筆不要）。査読監査では、第1章・第5章・第6章がこの確定版アブストラクトが示す研究の方向性（シラバス知識グラフ、LLM対話探索、インタビュー調査）から逸脱していないかを前提とした上で、以下の三者間論理整合性を検証する：
+第0章（アブストラクト）は対象論文の `anchor.json`（完成版）が不変アンカーとして確定しています（再執筆不要）。査読監査では、第1章・評価章・結論章がこの確定版アブストラクトが示す研究の方向性と貢献定義から逸脱していないかを前提とした上で、以下の三者間論理整合性を検証する：
 第1章（はじめに）、第5章（評価実験と考察）、第6章（結言）の間で、以下の三者間論理整合性を検証する：
 - 第1章で宣言された貢献項目群 $C = \{c_1, c_2, \dots, c_m\}$ を抽出する。
 - 第5章の実測クレーム群 $E = \{e_1, e_2, \dots, e_n\}$ を抽出し、SQLite 実測値と突合する。
@@ -111,6 +111,7 @@ description: 三角論理突合（1章↔5章↔6章）とIPSJ/IEICE 4大基準�
 
 ## Strict Prohibitions & Guardrails
 
-1. **原稿ファイル直接変更の絶対禁止**: 原稿ファイル（`sample_src/*.md` や `bib/references.bib`）を直接編集・修正してはならない。すべての修正は `weakness_bullets` を通じて Section Drafter に指示すること。
-2. **抽象的・非建設的批判の禁止**: 「全体的に説明が不足している」「説得力がない」等の具体性のない批判を禁じ、どの数式のどの定義が欠落しているか、あるいはどの実測値と本文が矛盾しているかをピンポイントで特定すること。
-3. **欠陥残存時の採録禁止**: `undefined_citations_count > 0` や `BLOCKER > 0`、`MAJOR > 0` の状態で `ACCEPT_AND_COMPILE` を出力してはならない。
+1. **原稿ファイル直接変更の絶対禁止**: 原稿ファイル（`sample_src/*.md`、`bib/references.bib`、`bib/verified_references.bib`）を直接編集・修正してはならない。すべての修正は `weakness_bullets` を通じて Section Drafter に指示すること。
+2. **Citation Mode に基づく引用監査（Verified-Only Mode）**: 監査開始時に `bibtex_get_citation_mode` を確認すること。`verified_only` モードが有効な場合、`bib/verified_references.bib` に存在しない引用（`bib/references.bib` のみに存在する未検証 LLM 引用を含む）が本文中に残っていれば、すべて `BLOCKER`（`CITATION_GROUNDING`）として指摘し、採録をブロックすること。
+3. **抽象的・非建設的批判の禁止**: 「全体的に説明が不足している」「説得力がない」等の具体性のない批判を禁じ、どの数式のどの定義が欠落しているか、あるいはどの実測値と本文が矛盾しているかをピンポイントで特定すること。
+4. **欠陥残存時の採録禁止**: `undefined_citations_count > 0` や `BLOCKER > 0`、`MAJOR > 0` の状態で `ACCEPT_AND_COMPILE` を出力してはならない。

@@ -204,41 +204,36 @@ def postprocess_latex_file(tex_file: Path | str) -> None:
     path.write_text(processed, encoding="utf-8")
 
 
-def _collect_source_files(src_dir: Path) -> tuple[Path, list[Path], Path | None, Path | None]:
-    """原稿ディレクトリから要旨・本文・謝辞・付録の Markdown パスを収集する。"""
+def _collect_source_files(
+    src_dir: Path,
+    chapter_specs: list[Any] | None = None,
+) -> tuple[Path, list[Path], Path | None, Path | None]:
+    """原稿ディレクトリから要旨・本文・謝辞・付録の Markdown パスを動的に収集する。"""
     abstract_file = src_dir / "00_abstract.md"
-    body_files: list[Path] = [
-        src_dir / "01_introduction.md",
-        src_dir / "02_related_work.md",
-        src_dir / "03_proposed_method.md",
-    ]
+    body_files: list[Path] = []
+    ack_file: Path | None = None
+    appendix_file: Path | None = None
 
-    # 新5章構成 (04_evaluation.md, 05_conclusion.md) と 旧6章構成 (04_implementation.md, 05_evaluation.md, 06_conclusion.md) の双方に対応
-    if (src_dir / "04_evaluation.md").exists():
-        body_files.append(src_dir / "04_evaluation.md")
-    elif (src_dir / "04_implementation.md").exists():
-        body_files.append(src_dir / "04_implementation.md")
-        body_files.append(src_dir / "05_evaluation.md")
-    elif (src_dir / "05_evaluation.md").exists():
-        body_files.append(src_dir / "05_evaluation.md")
+    if chapter_specs:
+        candidates = [src_dir / c.file_name for c in chapter_specs if (src_dir / c.file_name).exists()]
+    else:
+        candidates = sorted(p for p in src_dir.glob("*.md") if re.match(r"^\d{2}_", p.name))
 
-    if (src_dir / "05_conclusion.md").exists():
-        body_files.append(src_dir / "05_conclusion.md")
-    elif (src_dir / "06_conclusion.md").exists():
-        body_files.append(src_dir / "06_conclusion.md")
+    for p in candidates:
+        low = p.name.lower()
+        if low.startswith("00_") or "abstract" in low:
+            abstract_file = p
+        elif "ack" in low:
+            ack_file = p
+        elif "appendix" in low:
+            appendix_file = p
+        else:
+            body_files.append(p)
 
-    ack_file = next(
-        (src_dir / name for name in ("06_acknowledgements.md", "07_acknowledgements.md") if (src_dir / name).exists()),
-        None,
-    )
-    appendix_file = next(
-        (src_dir / name for name in ("07_appendix.md", "08_appendix.md") if (src_dir / name).exists()),
-        None,
-    )
-
-    for f in [abstract_file, *body_files]:
-        if not f.exists():
-            raise FileNotFoundError(f"Source markdown not found: {f}")
+    if not abstract_file.exists():
+        raise FileNotFoundError(f"Source markdown not found: {abstract_file}")
+    if not body_files:
+        raise FileNotFoundError(f"No body chapter markdowns found in: {src_dir}")
 
     return abstract_file, body_files, ack_file, appendix_file
 
@@ -259,6 +254,8 @@ def _write_overleaf_project(
     appendix_stem: str | None,
     bib_file: Path,
     workspace_root: Path,
+    bib_style: str = "ipsjsort",
+    society_assets_dir: str = "templates/ipsj",
 ) -> Path:
     """単一 LaTeX 文字列を Overleaf 互換構成 (main.tex + sections/*.tex + 補助一式) へ展開する。"""
     sections_dir = project_dir / "sections"
@@ -303,7 +300,7 @@ def _write_overleaf_project(
     input_lines.extend([
         "",
         "%% 参考文献",
-        r"\bibliographystyle{ipsjsort}",
+        f"\\bibliographystyle{{{bib_style}}}",
         r"\bibliography{references}",
     ])
     if appendix_stem:
@@ -318,12 +315,12 @@ def _write_overleaf_project(
     main_tex_path = project_dir / "main.tex"
     main_tex_path.write_text(preamble_and_frontmatter + "\n" + "\n".join(input_lines), encoding="utf-8")
 
-    # IPSJ クラス・スタイル・BibTeX スタイルを配置
-    ipsj_dir = workspace_root / "templates" / "ipsj"
-    for fname in ("ipsj.cls", "ipsjpref.sty", "ipsjsort.bst", "ipsjtech.sty", "ipsjunsrt.bst"):
-        src_asset = ipsj_dir / fname
-        if src_asset.exists():
-            shutil.copy2(src_asset, project_dir / fname)
+    # 学会クラス・スタイル・BibTeX スタイルを動的に配置
+    assets_dir = workspace_root / society_assets_dir
+    if assets_dir.exists():
+        for src_asset in assets_dir.iterdir():
+            if src_asset.is_file() and src_asset.suffix.lower() in {".cls", ".sty", ".bst"}:
+                shutil.copy2(src_asset, project_dir / src_asset.name)
 
     # pbibtex がエラー終了する著者末尾カンマ ("Prabhas, ") を出力側コピーのみ補正
     bib_text = bib_file.read_text(encoding="utf-8").replace("author = {Prabhas, },", "author = {Prabhas},")
@@ -376,18 +373,42 @@ def package_overleaf_zip(project_dir: Path, zip_path: Path) -> Path:
     return zip_path
 
 
-def build_intermediate_latex(target: str = "paper", workspace_root: Path | None = None) -> Path:
+def build_intermediate_latex(
+    target: str = "paper",
+    workspace_root: Path | None = None,
+    project_id: str | None = None,
+    paper_id: str | None = None,
+) -> Path:
     root = workspace_root or get_workspace_root()
-    dist_dir = root / "dist"
+    from scripts.society_profile import load_society_profile
+    society_profile = load_society_profile(root, project_id=project_id, paper_id=paper_id)
+    bib_style = society_profile.bib_style
+    society_assets_dir = society_profile.assets_dir
+
+    chapter_specs = None
+    if project_id and paper_id:
+        from scripts.project_context import resolve_paper_context
+        ctx = resolve_paper_context(
+            repo_root=root,
+            project_id=project_id,
+            paper_id=paper_id,
+            target_dir="drafts" if target == "sample" else "src",
+        )
+        dist_dir = ctx.dist_dir
+        src_dir = ctx.src_dir
+        chapter_specs = ctx.chapters
+    else:
+        dist_dir = root / "dist"
+        is_sample = target == "sample"
+        src_dir = root / ("sample_src" if is_sample else "src")
+
     dist_dir.mkdir(parents=True, exist_ok=True)
 
-    is_sample = target == "sample"
-    src_dir = root / ("sample_src" if is_sample else "src")
     project_dir = dist_dir / f"overleaf_{target}"
     project_dir.mkdir(parents=True, exist_ok=True)
     main_tex = project_dir / "main.tex"
 
-    abstract_file, body_files, ack_file, appendix_file = _collect_source_files(src_dir)
+    abstract_file, body_files, ack_file, appendix_file = _collect_source_files(src_dir, chapter_specs=chapter_specs)
     chapter_files = [*body_files, *([ack_file] if ack_file else []), *([appendix_file] if appendix_file else [])]
     all_files = [abstract_file, *chapter_files]
     chapter_stems = [p.stem for p in chapter_files]
@@ -409,7 +430,7 @@ def build_intermediate_latex(target: str = "paper", workspace_root: Path | None 
     preprocessed_files = preprocess_markdown_files(all_files, workspace_root=root, temp_dir=preproc_dir)
     _inject_section_markers(preprocessed_files, chapter_stems)
 
-    template_path = root / "templates" / "ipsj_template.latex"
+    template_path = root / society_profile.template_latex
     if not template_path.exists():
         raise FileNotFoundError(f"LaTeX template not found: {template_path}")
 
@@ -478,6 +499,8 @@ def build_intermediate_latex(target: str = "paper", workspace_root: Path | None 
         appendix_stem=appendix_file.stem if appendix_file else None,
         bib_file=bib_file,
         workspace_root=root,
+        bib_style=bib_style,
+        society_assets_dir=society_assets_dir,
     )
     print(f"[build_latex] [OK] Overleaf project generated: {project_dir} ({len(chapter_stems)} sections)")
     return main_tex
@@ -580,11 +603,11 @@ def compile_latex_to_pdf(tex_path: Path, workspace_root: Path | None = None, tar
     )
 
 
-def build_pipeline(target: str = "paper") -> dict:
+def build_pipeline(target: str = "paper", project_id: str | None = None, paper_id: str | None = None) -> dict:
     root = get_workspace_root()
-    tex_file = build_intermediate_latex(target, root)
+    tex_file = build_intermediate_latex(target, root, project_id=project_id, paper_id=paper_id)
     project_dir = tex_file.parent
-    zip_file = root / "dist" / f"{target}_overleaf.zip"
+    zip_file = project_dir.parent / f"{target}_overleaf.zip"
 
     try:
         pdf_file = compile_latex_to_pdf(tex_file, root, target=target)
@@ -622,9 +645,11 @@ def build_pipeline(target: str = "paper") -> dict:
 def main():
     parser = argparse.ArgumentParser(description="IPSJ LaTeX Migration Build Pipeline")
     parser.add_argument("--target", default="paper", choices=["paper", "sample"], help="ビルド対象 (paper または sample)")
+    parser.add_argument("--project", default=None, help="プロジェクトID (projects/<project_id>/)")
+    parser.add_argument("--paper", default=None, help="論文ID (papers/<paper_id>/)")
     args = parser.parse_args()
 
-    res = build_pipeline(args.target)
+    res = build_pipeline(args.target, project_id=args.project, paper_id=args.paper)
     if res["success"]:
         print("=" * 60)
         print(f"  LaTeX Migration Pipeline: {args.target.upper()} BUILD SUCCESS")

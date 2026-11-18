@@ -1,0 +1,22 @@
+# templates/societies/ieice_techrep/society.yaml
+# 電子情報通信学会 研究会技術研究報告 プラグインプロファイル例
+society_id: ieice_techrep
+display_name: "電子情報通信学会 技術研究報告 (IEICE Technical Report)"
+template_latex: "templates/ipsj_template.latex"
+assets_dir: "templates/ipsj"
+bib_style: "ipsjunsrt"
+
+geometry:
+  chars_per_line: 22.0    # 25字 * 0.88
+  lines_per_page: 96.0    # 48行 * 2段
+  max_pages: 6
+  min_recommended_pages: 4.0
+  header_lines: 32.0
+  ref_lines_per_entry: 2.5
+  sec_heading_lines: 3.5
+  subsec_heading_lines: 2.5
+  fig_lines: 13.0
+  wide_fig_lines: 28.0
+  tbl_lines: 11.0
+  wide_tbl_lines: 22.0
+  eq_lines: 3.0

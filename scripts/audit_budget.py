@@ -15,11 +15,25 @@ import re
 from pathlib import Path
 
 from services.mcp_hub.tools.bibtex_tool import resolve_active_bib_path
+from scripts.society_profile import load_society_profile
 
 
-def audit_budget(target_dir: str = "sample_src") -> dict:
-    workspace_root = Path.cwd()
-    target_path = workspace_root / target_dir
+def audit_budget(
+    target_dir: str = "sample_src",
+    project_id: str | None = None,
+    paper_id: str | None = None,
+    society_id: str | None = None,
+    workspace_root: Path | None = None,
+) -> dict:
+    workspace_root = workspace_root or Path.cwd()
+    profile = load_society_profile(
+        workspace_root, society_id=society_id, project_id=project_id, paper_id=paper_id
+    )
+    if project_id and paper_id and target_dir == "sample_src":
+        p_dir = workspace_root / "projects" / project_id / "papers" / paper_id
+        target_path = (p_dir / "drafts") if (p_dir / "drafts").exists() else (p_dir / "src")
+    else:
+        target_path = workspace_root / target_dir
 
     if not target_path.exists():
         raise FileNotFoundError(f"Target directory not found: {target_path}")
@@ -86,32 +100,34 @@ def audit_budget(target_dir: str = "sample_src") -> dict:
             "equations": eqs,
         })
 
-    # 物理行数計算 (1行=26文字、段落末尾空き率約12%考慮 → 実効約22.9文字/行)
-    chars_per_line = 26.0 * 0.88
+    # SocietyProfile による動的幾何学行数計算
+    chars_per_line = profile.chars_per_line
     text_lines = total_chars / chars_per_line
-    header_lines = 35.0
-    ref_lines = bib_count * 2.5
-    heading_lines = (sec_count * 3.5) + (subsec_count * 2.5)
-    fig_lines = (fig_count * 13.0) + (wide_fig_count * 28.0)
-    tbl_lines = (tbl_count * 11.0) + (wide_tbl_count * 22.0)
-    eq_lines = eq_count * 3.0
+    header_lines = profile.header_lines
+    ref_lines = bib_count * profile.ref_lines_per_entry
+    heading_lines = (sec_count * profile.sec_heading_lines) + (subsec_count * profile.subsec_heading_lines)
+    fig_lines = (fig_count * profile.fig_lines) + (wide_fig_count * profile.wide_fig_lines)
+    tbl_lines = (tbl_count * profile.tbl_lines) + (wide_tbl_count * profile.wide_tbl_lines)
+    eq_lines = eq_count * profile.eq_lines
 
     total_lines = round(text_lines + header_lines + ref_lines + heading_lines + fig_lines + tbl_lines + eq_lines, 1)
-    max_lines = 564.0  # 94行 × 6ページ
-    est_pages = round(total_lines / 94.0, 2)
+    max_lines = profile.max_lines
+    est_pages = round(total_lines / profile.lines_per_page, 2)
     remaining_lines = round(max_lines - total_lines, 1)
     remaining_chars = int(remaining_lines * chars_per_line)
 
     usage_percent = round((total_lines / max_lines) * 100, 1)
 
-    if est_pages > 6.0:
+    if est_pages > float(profile.max_pages):
         status = "超過 (OVER_BUDGET)"
-    elif est_pages < 5.0:
+    elif est_pages < profile.min_recommended_pages:
         status = "不足 (UNDER_BUDGET)"
     else:
         status = "適正 (ON_TRACK)"
 
     return {
+        "society_id": profile.society_id,
+        "max_pages": profile.max_pages,
         "target_dir": target_dir,
         "total_chars": total_chars,
         "est_pages": est_pages,
@@ -143,18 +159,21 @@ def audit_budget(target_dir: str = "sample_src") -> dict:
 
 
 def main():
-    parser = argparse.ArgumentParser(description="IPSJ 6P 物理行数バジェット算定ツール (ADR-0012準拠)")
+    parser = argparse.ArgumentParser(description="学会テンプレート準拠 物理行数バジェット算定ツール")
     parser.add_argument("--target", default="sample_src", help="検査対象ディレクトリ (デフォルト: sample_src)")
+    parser.add_argument("--project", default=None, help="プロジェクトID (projects/<project_id>/)")
+    parser.add_argument("--paper", default=None, help="論文ID (papers/<paper_id>/)")
+    parser.add_argument("--society", default=None, help="学会プロファイルID (例: ipsj_techrep, ieice_techrep)")
     args = parser.parse_args()
 
-    res = audit_budget(args.target)
+    res = audit_budget(args.target, project_id=args.project, paper_id=args.paper, society_id=args.society)
 
     print("=" * 70)
-    print(f"  IPSJ 論文ページ数バジェット算定 (ADR-0012 幾何学モデル)")
+    print(f"  学会準拠 ページ数バジェット算定 ({res['society_id']})")
     print(f"  対象: {res['target_dir']} | 判定: {res['status']}")
     print("=" * 70)
     print(f"● 純粋文字数     : {res['total_chars']:,} 文字")
-    print(f"● 推定ページ数   : {res['est_pages']} / 6.0 ページ (利用率: {res['usage_percent']}%)")
+    print(f"● 推定ページ数   : {res['est_pages']} / {float(res['max_pages'])} ページ (利用率: {res['usage_percent']}%)")
     print(f"● 総消費行数     : {res['total_lines']} / {res['max_lines']} 行")
     if res['remaining_lines'] >= 0:
         print(f"● 残余スロット   : +{res['remaining_lines']} 行 (約 +{res['remaining_chars']} 文字分 追加可能)")

@@ -38,6 +38,7 @@ from services.mcp_hub.tools.bibtex_tool import (
     resolve_active_bib_path,
 )
 from services.mcp_hub.tools.novelty_tool import NoveltyTool, normalize_doi, strip_jats_xml
+from scripts.survey_profiles import load_survey_profiles
 
 logger = logging.getLogger("mcp_hub.literature_survey_tool")
 
@@ -376,7 +377,16 @@ class LiteratureSurveyTool(BaseTool):
         limit: int = 10,
     ) -> Dict[str, Any]:
         """第1・2章のテーマに沿って外部学術APIとローカルキャッシュを横断検索する"""
-        profile = CHAPTER_THEME_PROFILES.get(chapter_theme, CHAPTER_THEME_PROFILES["general"])
+        anchor_data = None
+        for anc in (self.workspace_root / "context" / "anchor.json", self.workspace_root / "context" / "anchor.sample.json"):
+            if anc.exists():
+                try:
+                    anchor_data = json.loads(anc.read_text(encoding="utf-8"))
+                    break
+                except Exception:
+                    pass
+        profiles = load_survey_profiles(self.workspace_root, anchor_data=anchor_data).theme_profiles
+        profile = profiles.get(chapter_theme, profiles.get("general", CHAPTER_THEME_PROFILES["general"]))
         effective_providers = providers or ["openalex", "crossref", "semantic_scholar", "arxiv"]
 
         # ユーザークエリを主軸としつつ、キャッシュおよび外部APIを検索

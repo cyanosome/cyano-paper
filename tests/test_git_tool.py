@@ -22,7 +22,7 @@ def git_tool(repo_root: Path) -> GitTool:
 def test_git_tool_metadata(git_tool: GitTool):
     """GitTool のメタデータ検証"""
     assert git_tool.name == "git_tool"
-    assert "course-navigator" in git_tool.description
+    assert "実装リポジトリ" in git_tool.description
 
 
 def test_git_tool_registration(git_tool: GitTool):

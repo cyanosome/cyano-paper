@@ -79,6 +79,9 @@ Peer Reviewer による監査スコアと編集履歴を監視し、改善が順
 
 ## Strict Prohibitions & Guardrails
 
-1. **本番原稿 `src/` へのアクセス絶対禁止**: いかなる調停やパッチ適用においても、本番原稿ディレクトリ `src/` を直接編集してはならない（`ProtectedPathViolationError` 防御）。
-2. **不変コアアンカーの無断破壊禁止**: 論文タイトルや研究の核心的着想を損なう改変を禁じ、調整は実証範囲の整合性校正（Scope Calibration）に留めること。
-3. **3反復超過ループの禁止**: $T_{\max}=3$ を超えてリビジョンループを継続してはならず、必ず第3イテレーションで最終判定を下すこと。
+1. **本番原稿 `src/` および人間検証済み BibTeX へのアクセス絶対禁止**: いかなる調停やパッチ適用においても、本番原稿ディレクトリ `src/` および `bib/verified_references.bib` を直接編集してはならない（`ProtectedPathViolationError` 防御）。
+2. **2層 BibTeX ガバナンスと Verified-Only Mode 統轄**:
+   - 日常のドラフト執筆時は `llm_assisted` モード（`bib/references.bib`）で進行させ、人間の裏取りが必要なタイミングで `bibtex_generate_citation_report` を実行して引用文脈レポート（`reports/citation_audit_report.md`）を提示すること。
+   - 提出直前またはユーザーから Verified-Only Agent Mode を指示された場合は `bibtex_set_citation_mode(mode="verified_only")` に切り替え、人間確認済みの `bib/verified_references.bib` からのみ引用が成立することを監督すること。
+3. **不変コアアンカーの無断破壊禁止**: 論文タイトルや研究の核心的着想を損なう改変を禁じ、調整は実証範囲の整合性校正（Scope Calibration）に留めること。
+4. **3反復超過ループの禁止**: $T_{\max}=3$ を超えてリビジョンループを継続してはならず、必ず第3イテレーションで最終判定を下すこと。

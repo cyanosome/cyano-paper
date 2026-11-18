@@ -16,6 +16,7 @@ from typing import Any, Dict, List, Optional
 from mcp.server.mcpserver import MCPServer
 
 from services.mcp_hub.tools.base import BaseTool
+from scripts.project_context import resolve_target_code_repo
 
 logger = logging.getLogger("mcp_hub.tools.git")
 
@@ -23,8 +24,16 @@ logger = logging.getLogger("mcp_hub.tools.git")
 class GitTool(BaseTool):
     """実装リポジトリの決定論的ローカル Git 照会ツール"""
 
-    def __init__(self, workspace_root: Path, repo_path: Optional[Path] = None) -> None:
+    def __init__(
+        self,
+        workspace_root: Path,
+        repo_path: Optional[Path] = None,
+        project_id: Optional[str] = None,
+        repo_name: Optional[str] = None,
+    ) -> None:
         self.workspace_root = workspace_root
+        self.project_id = project_id
+        self.repo_name = repo_name
         self._repo_path = repo_path or self._resolve_repo_path()
 
     @property
@@ -34,27 +43,17 @@ class GitTool(BaseTool):
     @property
     def description(self) -> str:
         return (
-            "実装リポジトリ (course-navigator) のブランチ一覧、ブランチ間差分 (diff)、"
+            "設定された実装リポジトリのブランチ一覧、ブランチ間差分 (diff)、"
             "コミット詳細 (show)、および特定コミット時点のファイル内容を決定論的に照会する読取専用ツール群"
         )
 
     def _resolve_repo_path(self) -> Path:
-        """実装リポジトリのパスを優先順位に従って解決する"""
-        candidates: List[Path] = []
-
-        env_path = os.environ.get("COURSE_NAVIGATOR_REPO")
-        if env_path:
-            candidates.append(Path(env_path).resolve())
-
-        candidates.append(self.workspace_root / "external" / "course-navigator")
-        candidates.append(self.workspace_root.parent / "course-navigator")
-        candidates.append(Path("C:/dev/course-navigator"))
-
-        for c in candidates:
-            if c.exists() and (c / ".git").exists():
-                return c
-
-        return candidates[0] if candidates else self.workspace_root.parent / "course-navigator"
+        """TARGET_CODE_REPO / project.yaml / 後方互換フォールバックで実装リポジトリを解決する"""
+        return resolve_target_code_repo(
+            repo_root=self.workspace_root,
+            project_id=self.project_id,
+            repo_name=self.repo_name,
+        )
 
     def _run_git_read_command(self, args: List[str], max_chars: int = 15000) -> Dict[str, Any]:
         """安全な読取専用 Git コマンドを実行する"""

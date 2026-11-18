@@ -8,7 +8,7 @@
 ## Core Workflow (LIBRARIAN & PaperQA2 Grounding Protocol)
 
 ### 1. Multi-Query Retrieval & 2-Stage Verified Staging
-- 研究課題・提案手法を最大 $N=7$ 個の検索サブクエリに分解し、基礎理論（第1章の選択過負荷・損失回避・探索摩擦等を含む）、最新 SOTA ベースライン、ベンチマーク評価セットを網羅する。
+- 研究課題・提案手法を最大 $N=7$ 個の検索サブクエリに分解し、対象論文の `anchor.json` に記載された基礎理論、最新 SOTA ベースライン、ベンチマーク評価セットを網羅する。
 - MCP ツール `bibtex_search_citations` を用いてローカル書誌データベース（`bib/references.bib`）を検索し、不足領域は `literature_search_for_chapters`（OpenAlex + Crossref + Semantic Scholar + arXiv 横断検索、`data/literature_cache.db` キャッシュ連携）で探索する。
 - 新規文献を採用候補とする場合は、`literature_resolve_bibtex` で DOI Content Negotiation または API メタデータから検証済み BibTeX を取得し、`literature_stage_candidate` でステージング領域（`bib/candidates.bib`）へ登録する（Stage 1）。Zotero 管理下の `bib/references.bib` への昇格（`literature_promote_candidates`, Stage 2）は Area Chair または人間承認に委ねる。
 - 必要に応じて前後方向の引用探索（Citation Traversal）を行い、重要文献および対立する知見を特定する。

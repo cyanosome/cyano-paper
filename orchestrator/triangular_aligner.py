@@ -16,6 +16,7 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
 from orchestrator.scorer import FindingItem
+from scripts.evaluation_schema import load_evaluation_schema
 
 
 @dataclass
@@ -58,9 +59,19 @@ class TriangularAligner:
         ],
     }
 
-    def __init__(self, workspace_root: Path | str, db_path: Optional[Path | str] = None):
+    def __init__(
+        self,
+        workspace_root: Path | str,
+        db_path: Optional[Path | str] = None,
+        project_id: Optional[str] = None,
+        paper_id: Optional[str] = None,
+    ):
         self.workspace_root = Path(workspace_root)
         self.db_path = Path(db_path) if db_path else (self.workspace_root / "data" / "experiments.db")
+        self.schema = load_evaluation_schema(
+            self.workspace_root, project_id=project_id, paper_id=paper_id
+        )
+        self.METRIC_ALIASES = dict(self.schema.metric_aliases)
 
     def _extract_keywords(self, contrib: Dict[str, Any]) -> List[str]:
         """貢献項目から検索用キーワードを抽出する"""
@@ -136,8 +147,8 @@ class TriangularAligner:
             db_cols: set[str] = set()
             has_rows = False
 
-            # Phase 2 正規テーブルの優先検査
-            for p2_table in ("phase2_pareto_results", "phase2_category_results"):
+            # スキーマ定義テーブルの優先検査
+            for p2_table in self.schema.allowed_tables:
                 if p2_table in tables:
                     cursor.execute(f"SELECT count(*) FROM {p2_table}")
                     if cursor.fetchone()[0] > 0:

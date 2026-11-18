@@ -59,6 +59,11 @@ try:
 except ImportError:
     from slot_validator import run_slot_validations
 
+try:
+    from scripts.project_context import PaperContext, resolve_paper_context
+except ImportError:
+    from project_context import PaperContext, resolve_paper_context
+
 
 # ANSI カラーコード
 class Color:
@@ -163,49 +168,49 @@ class PaperAuditor:
     def __init__(
         self,
         repo_root: Path,
-        target_dir: str = "src",
+        target_dir: str | None = "src",
         bib_file: str | None = None,
-        config_file: str = "config/target_conf.yaml",
+        config_file: str | None = None,
         anchor_file: str | None = None,
         phase: str | None = None,
         citation_mode: str | None = None,
+        project_id: str | None = None,
+        paper_id: str | None = None,
     ):
         self.repo_root = repo_root
-        self.target_dir = repo_root / target_dir
+        self.context: PaperContext = resolve_paper_context(
+            repo_root=repo_root,
+            project_id=project_id,
+            paper_id=paper_id,
+            target_dir=target_dir if not (project_id and paper_id and target_dir == "src") else None,
+            bib_file=bib_file,
+            config_file=config_file,
+            anchor_file=anchor_file,
+            phase=phase,
+            citation_mode=citation_mode,
+        )
+        self.target_dir = self.context.src_dir
         self._explicit_bib_file = bib_file
-        self.config_path = repo_root / config_file
-
-        # アンカーファイルの解決 (指定があれば優先、無ければ本番時は anchor.json -> anchor.sample.json を探索)
-        if anchor_file:
-            self.anchor_path = repo_root / anchor_file
-        else:
-            sample_anchor = repo_root / "context" / "anchor.sample.json"
-            real_anchor = repo_root / "context" / "anchor.json"
-            if target_dir == "sample_src" and sample_anchor.exists():
-                self.anchor_path = sample_anchor
-            elif real_anchor.exists():
-                self.anchor_path = real_anchor
-            elif sample_anchor.exists():
-                self.anchor_path = sample_anchor
-            else:
-                self.anchor_path = sample_anchor
-
-        self.chapters = DEFAULT_CHAPTERS
-        self.phase = phase
-        self.citation_mode = citation_mode
-        self.max_pages = 6
-        self.load_config()
+        self.config_path = self.context.config_path
+        self.anchor_path = self.context.anchor_path
+        self.phase = self.context.writing_phase
+        self.citation_mode = self.context.citation_mode
+        self.max_pages = self.context.max_pages
+        self.bib_path = self.context.bib_path
+        self.chapters = [
+            ChapterBudget(
+                file_name=c.file_name,
+                title=c.title,
+                min_chars=c.min_chars,
+                max_chars=c.max_chars,
+                target_page=c.target_page,
+            )
+            for c in self.context.chapters
+        ]
         self.lint_policy = load_lint_policy(repo_root)
         self._ssot_corpus: str = ""
         self._explicit_terms: set[str] = set()
         self._full_corpus_masked: str = ""
-
-        if self._explicit_bib_file:
-            self.bib_path = repo_root / self._explicit_bib_file
-        elif self.citation_mode == "verified_only":
-            self.bib_path = repo_root / "bib" / "verified_references.bib"
-        else:
-            self.bib_path = repo_root / "bib" / "references.bib"
 
         self.findings: list[Finding] = []
         self.chapter_stats: list[dict[str, Any]] = []
@@ -419,8 +424,8 @@ class PaperAuditor:
                         )
                     )
 
-        # 5. 第5章の「妥当性への脅威」配置検証 (ADR-0008)
-        if ch.file_name == "05_evaluation.md":
+        # 5. 評価章の「妥当性への脅威」配置検証 (ADR-0008)
+        if infer_chapter_role(ch.file_name) == "evaluation":
             if not re.search(r"(?:妥当性への脅威|Threats to Validity)", raw_content, re.IGNORECASE):
                 self.findings.append(
                     Finding(
@@ -731,6 +736,8 @@ class PaperAuditor:
         score, nb, nm, nmin = self.calculate_severity_score()
         res = {
             "summary": {
+                "project_id": self.context.project_id,
+                "paper_id": self.context.paper_id,
                 "total_chars": self.total_pure_chars,
                 "estimated_pages": round(self.total_pure_chars / 1800.0, 2),
                 "total_lines": self.total_lines,
@@ -754,11 +761,13 @@ def main() -> int:
             pass
 
     parser = argparse.ArgumentParser(description="学術論文バジェット・禁則表現・引用突合 総合監査スクリプト")
+    parser.add_argument("--project", default=None, help="プロジェクトID (projects/<project_id>/)")
+    parser.add_argument("--paper", default=None, help="論文ID (papers/<paper_id>/)")
     parser.add_argument("--target-dir", default="src", help="検査対象の原稿ディレクトリ (デフォルト: src)")
     parser.add_argument("--bib-file", default=None, help="BibTeX文献ファイルパス (未指定時は citation_mode に応じて自動選択)")
-    parser.add_argument("--config-file", default="config/target_conf.yaml", help="ターゲット設定ファイルパス")
-    parser.add_argument("--anchor-file", default=None, help="不変コアアンカーJSONファイルパス (デフォルト: context/anchor.sample.json)")
-    parser.add_argument("--phase", choices=["ideation", "strict"], default=None, help="執筆フェーズ (ideation: アイデア優先・バジェット減点なし / strict: 6P厳格バジェット収束)")
+    parser.add_argument("--config-file", default=None, help="ターゲット設定ファイルパス")
+    parser.add_argument("--anchor-file", default=None, help="不変コアアンカーJSONファイルパス")
+    parser.add_argument("--phase", choices=["ideation", "strict"], default=None, help="執筆フェーズ (ideation / strict)")
     parser.add_argument("--citation-mode", choices=["llm_assisted", "verified_only"], default=None, help="引用検証モード")
     parser.add_argument("--json", action="store_true", help="JSON形式で出力する")
     parser.add_argument("--strict", action="store_true", help="警告（MAJOR/MINOR）も異常終了対象とする")
@@ -776,6 +785,8 @@ def main() -> int:
         anchor_file=args.anchor_file,
         phase=args.phase,
         citation_mode=args.citation_mode,
+        project_id=args.project,
+        paper_id=args.paper,
     )
 
     auditor.run_audit()

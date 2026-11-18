@@ -51,29 +51,25 @@ CONVENTIONAL_COMMIT_PATTERN = re.compile(
 PHASE_PATTERN = re.compile(r"\b(Phase\s+[0-9]+(?:\.[0-9]+)*|Milestone\s+[0-9]+(?:\.[0-9]+)*|v[0-9]+(?:\.[0-9]+)*)\b", re.IGNORECASE)
 
 
-def resolve_repo_path(cli_path: Optional[str] = None) -> Path:
+try:
+    from scripts.project_context import resolve_target_code_repo
+except ImportError:
+    from project_context import resolve_target_code_repo
+
+
+def resolve_repo_path(
+    cli_path: Optional[str] = None,
+    project_id: Optional[str] = None,
+    repo_name: Optional[str] = None,
+) -> Path:
     """実装リポジトリのパスを優先順位に従って決定論的に解決する"""
     workspace_root = Path(__file__).resolve().parent.parent
-
-    candidates: List[Path] = []
-    if cli_path:
-        candidates.append(Path(cli_path).resolve())
-
-    env_path = os.environ.get("COURSE_NAVIGATOR_REPO")
-    if env_path:
-        candidates.append(Path(env_path).resolve())
-
-    # リポジトリ内リンク or 並列リポジトリ
-    candidates.append(workspace_root / "external" / "course-navigator")
-    candidates.append(workspace_root.parent / "course-navigator")
-    candidates.append(Path("C:/dev/course-navigator"))
-
-    for c in candidates:
-        if c.exists() and (c / ".git").exists():
-            return c
-
-    # 該当がなければ一番最初またはデフォルトパスを返す（エラーハンドリングは呼び出し元で行う）
-    return candidates[0] if candidates else workspace_root.parent / "course-navigator"
+    return resolve_target_code_repo(
+        repo_root=workspace_root,
+        project_id=project_id,
+        cli_path=cli_path,
+        repo_name=repo_name,
+    )
 
 
 def parse_conventional_commit(
@@ -334,7 +330,9 @@ def generate_history_markdown(
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="course-navigator Git 履歴インデクサー")
+    parser = argparse.ArgumentParser(description="実装リポジトリ Git 履歴インデクサー")
+    parser.add_argument("--project", type=str, default=None, help="プロジェクトID (projects/<project_id>/)")
+    parser.add_argument("--repo-name", type=str, default=None, help="project.yaml 内の対象リポジトリ名")
     parser.add_argument("--repo-path", type=str, help="対象の実装リポジトリパス (省略時は自動探索)")
     parser.add_argument("--output", type=str, help="出力先ファイルパス (デフォルト: context/implementation_history.md)")
     parser.add_argument("--max-commits", type=int, default=300, help="取得する最大コミット数 (デフォルト: 300)")
@@ -346,14 +344,14 @@ def main() -> int:
     workspace_root = Path(__file__).resolve().parent.parent
 
     try:
-        repo_path = resolve_repo_path(args.repo_path)
+        repo_path = resolve_repo_path(args.repo_path, project_id=args.project, repo_name=args.repo_name)
     except Exception as e:
         print(f"エラー: リポジトリパスの解決に失敗しました: {e}", file=sys.stderr)
         return 1
 
     output_path = Path(args.output).resolve() if args.output else workspace_root / "context" / "implementation_history.md"
 
-    print("=== 実装資産 (course-navigator) Git 履歴インデクサー ===", file=sys.stderr)
+    print("=== 実装資産 Git 履歴インデクサー ===", file=sys.stderr)
     print(f"  対象リポジトリ: {repo_path}", file=sys.stderr)
     print(f"  出力先: {output_path}", file=sys.stderr)
 

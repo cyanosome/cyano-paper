@@ -127,7 +127,7 @@ class NoveltyTool(BaseTool):
 
         api_key = os.environ.get("S2_API_KEY") or os.environ.get("SEMANTIC_SCHOLAR_API_KEY")
         headers = {
-            "User-Agent": "AntigravityAcademicRadar/1.0 (mailto:dev@reserch_course_navi.local)",
+            "User-Agent": "AntigravityAcademicRadar/1.0",
         }
         if api_key:
             headers["x-api-key"] = api_key
@@ -216,7 +216,7 @@ class NoveltyTool(BaseTool):
         """OpenAlex API からメタデータを取得 (国内・多言語論文含む)。返り値: (papers, status_message)"""
         encoded_q = urllib.parse.quote(query)
         url = f"https://api.openalex.org/works?search={encoded_q}&per-page={limit}"
-        req = urllib.request.Request(url, headers={"User-Agent": "AntigravityAcademicRadar/1.0 (mailto:dev@reserch_course_navi.local)"})
+        req = urllib.request.Request(url, headers={"User-Agent": "AntigravityAcademicRadar/1.0"})
         papers = []
         try:
             with urllib.request.urlopen(req, timeout=8) as resp:
@@ -268,7 +268,7 @@ class NoveltyTool(BaseTool):
         url = f"https://api.crossref.org/works?query={encoded_q}&rows={limit}"
         req = urllib.request.Request(
             url,
-            headers={"User-Agent": "AntigravityAcademicRadar/1.0 (mailto:dev@reserch_course_navi.local)"},
+            headers={"User-Agent": "AntigravityAcademicRadar/1.0"},
         )
         papers: List[Dict[str, Any]] = []
         try:
@@ -332,7 +332,7 @@ class NoveltyTool(BaseTool):
         if not clean_doi:
             return None
 
-        headers = {"User-Agent": "AntigravityAcademicRadar/1.0 (mailto:dev@reserch_course_navi.local)"}
+        headers = {"User-Agent": "AntigravityAcademicRadar/1.0"}
         # 1. Crossref 公式ワークエンドポイント
         cr_url = f"https://api.crossref.org/works/{urllib.parse.quote(clean_doi, safe='')}"
         try:
@@ -619,10 +619,21 @@ class NoveltyTool(BaseTool):
         lines.append(f"- **Tier 3 (動機・背景論文)**: {len(tier_3)} 件（第1章の履修課題・シラバス問題意識を裏付ける先例）\n")
 
         lines.append("### 新規性の客観判定")
+        anchor_data = None
+        for anc in (self.workspace_root / "context" / "anchor.json", self.workspace_root / "context" / "anchor.sample.json"):
+            if anc.exists():
+                try:
+                    anchor_data = json.loads(anc.read_text(encoding="utf-8"))
+                    break
+                except Exception:
+                    pass
+        from scripts.survey_profiles import load_survey_profiles
+        our_pos = load_survey_profiles(self.workspace_root, anchor_data=anchor_data).our_position
+
         if tier_1:
             lines.append("> [!WARNING]")
             lines.append(f"> **潜在的競合論文が {len(tier_1)} 件検出されました。**")
-            lines.append("> 本研究の新規性は「世界初の完全新規（DISTINCT_GAP）」ではなく、**『履修系統図DAGとベクトル検索の二段階統合ハイブリッド方式』および『学生の科目選択意思決定変容に関する質的インタビュー調査』の新結合（COMBINATORIAL）** として誠実にスコープ定義することが査読通過の鍵となります。\n")
+            lines.append(f"> 本研究の新規性は「世界初の完全新規（DISTINCT_GAP）」ではなく、**{our_pos['combinatorial_summary']}**（COMBINATORIAL）として誠実にスコープ定義することが査読通過の鍵となります。\n")
         else:
             lines.append("> [!NOTE]")
             lines.append("> 高度の重複を持つ先行研究は現時点で検出されていません。要素技術の組み合わせおよび質的評価における独自性が保たれています。\n")
@@ -647,7 +658,7 @@ class NoveltyTool(BaseTool):
                     lines.append("- **想定される査読者の反論と防衛論理**:")
                     for ca in p["counter_arguments"]:
                         lines.append(f"  - ⚠️ *査読者の懸念*: {ca}")
-                        lines.append(f"  - 🛡️ *本研究の防衛策*: 単なる類似度ではなく、履修系統図のトポロジカルソートと配当学期制約を厳密に解いた二段階ハイブリッドアーキテクチャの優位性（C1）および、インタビューによる選択心理変容の解明（C2）を対比して記述する。")
+                        lines.append(f"  - 🛡️ *本研究の防衛策*: {our_pos['defense_template']}")
                 lines.append("")
 
         lines.append("## 3. 実験比較用ベースライン論文 (Tier 2 Baselines)")
@@ -663,7 +674,7 @@ class NoveltyTool(BaseTool):
         lines.append("## 4. 4軸差分比較マトリクス (Faceted Comparison Table)")
         lines.append("| 文献 | データ構造軸 | 検索・推論軸 | 対話・説明性軸 | 評価設計軸 | 新規性分類 |")
         lines.append("| :--- | :--- | :--- | :--- | :--- | :--- |")
-        lines.append("| **本研究 (提案手法)** | **履修系統図DAG + シラバス知識グラフ** | **ベクトル×グラフトラバース (二段階ハイブリッド)** | **LLM対話探索 (根拠パス付き提示)** | **制約充足率実測 + 学生質的インタビュー** | **Core SSOT** |")
+        lines.append(f"| **本研究 (提案手法)** | **{our_pos['data_modality']}** | **{our_pos['retrieval_arch']}** | **{our_pos['interaction']}** | **{our_pos['evaluation']}** | **Core SSOT** |")
         for p in evaluated[:15]:
             lines.append(f"| {p['title'][:25]}... | {p['axis_data_modality'][:20]} | {p['axis_retrieval_arch'][:20]} | {p['axis_interaction'][:20]} | {p['axis_evaluation'][:20]} | {p['novelty_relation']} |")
         lines.append("")

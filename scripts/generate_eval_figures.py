@@ -7,8 +7,15 @@ scripts/generate_eval_figures.py
 
 import os
 import sqlite3
+from pathlib import Path
+from typing import Any, Dict, List, Optional
 import numpy as np
 import matplotlib.pyplot as plt
+
+try:
+    from scripts.evaluation_schema import load_evaluation_schema
+except ImportError:
+    from evaluation_schema import load_evaluation_schema
 
 def smart_draw_bar_labels(ax, all_bars_by_cond, n_groups, threshold_func):
     """
@@ -71,11 +78,115 @@ def smart_draw_bar_labels(ax, all_bars_by_cond, n_groups, threshold_func):
                     fontsize=7.5, fontweight="bold", color="#111111"
                 )
 
-def generate_evaluation_figures(db_path: str, out_png_path: str):
+def render_figure_from_spec(conn: sqlite3.Connection, fig_spec: Dict[str, Any], out_png_path: str) -> None:
+    """evaluation_schema.yaml の figures 定義に従って汎用的に棒グラフを生成する。"""
+    table = str(fig_spec.get("table") or "results")
+    group_col = str(fig_spec.get("group_col") or "category_id")
+    cond_col = str(fig_spec.get("condition_col") or "condition_id")
+    groups = fig_spec.get("groups") or []
+    conditions = fig_spec.get("conditions") or []
+    panels = fig_spec.get("panels") or []
+    if not groups or not conditions or not panels:
+        raise ValueError("figures スキーマには groups, conditions, panels が必須です。")
+
+    cur = conn.cursor()
+    cur.execute(f"SELECT * FROM {table};")
+    col_names = [d[0] for d in cur.description]
+    rows = [dict(zip(col_names, r)) for r in cur.fetchall()]
+
+    data_map: Dict[tuple[str, str], Dict[str, Any]] = {}
+    for row in rows:
+        data_map[(str(row.get(group_col)), str(row.get(cond_col)))] = row
+
+    palette = ["#4A90E2", "#35B796", "#7CB342", "#9E9E9E", "#D84315", "#8E24AA"]
+    hatches = ["//", "\\\\", "xx", "..", "", "++"]
+
+    n_panels = len(panels)
+    fig, axes = plt.subplots(1, n_panels, figsize=(5.8 * n_panels, 4.0), dpi=300)
+    if n_panels == 1:
+        axes = [axes]
+
+    group_ids = [str(g["id"]) for g in groups]
+    group_labels = [str(g.get("label") or g["id"]) for g in groups]
+    x = np.arange(len(group_ids))
+    n_bars = len(conditions)
+    bar_width = 0.75 / max(1, n_bars)
+
+    for p_idx, panel in enumerate(panels):
+        ax = axes[p_idx]
+        metric = str(panel["metric"])
+        all_bars = []
+        for i, cond in enumerate(conditions):
+            cid = str(cond["id"])
+            clabel = str(cond.get("label") or cid)
+            vals = [float(data_map.get((gid, cid), {}).get(metric) or 0.0) for gid in group_ids]
+            offset = (i - (n_bars - 1) / 2) * bar_width
+            bars = ax.bar(
+                x + offset,
+                vals,
+                width=bar_width,
+                label=clabel,
+                color=palette[i % len(palette)],
+                hatch=hatches[i % len(hatches)],
+                edgecolor="#222222",
+                linewidth=0.8,
+                alpha=0.9,
+            )
+            all_bars.append(bars)
+
+        min_lbl = float(panel.get("label_min_value", 0.0))
+        smart_draw_bar_labels(ax, all_bars, len(group_ids), threshold_func=lambda _c, h, m=min_lbl: h >= m)
+        ax.set_title(str(panel.get("title") or metric), fontsize=10.5, fontweight="bold", pad=10)
+        ax.set_ylabel(str(panel.get("ylabel") or metric), fontsize=9.5, fontweight="bold")
+        ax.set_xticks(x)
+        ax.set_xticklabels(group_labels, fontsize=8.5)
+        ylim = panel.get("ylim")
+        if isinstance(ylim, list) and len(ylim) == 2:
+            ax.set_ylim(float(ylim[0]), float(ylim[1]))
+        ax.grid(axis="y", linestyle="--")
+
+    handles, labels = axes[0].get_legend_handles_labels()
+    fig.legend(handles, labels, loc="upper center", bbox_to_anchor=(0.5, 1.04), ncol=min(3, len(conditions)), fontsize=8.0, frameon=True)
+    plt.tight_layout(rect=[0.02, 0.02, 0.98, 0.92])
+    os.makedirs(os.path.dirname(os.path.abspath(out_png_path)), exist_ok=True)
+    plt.savefig(out_png_path, dpi=300, bbox_inches="tight")
+    plt.close()
+
+
+def generate_evaluation_figures(
+    db_path: str,
+    out_png_path: str,
+    schema_path: Optional[str] = None,
+    project_id: Optional[str] = None,
+    paper_id: Optional[str] = None,
+    figure_id: Optional[str] = None,
+):
     if not os.path.exists(db_path):
         raise FileNotFoundError(f"Database not found: {db_path}")
 
+    root_dir = Path(__file__).resolve().parent.parent
+    schema = load_evaluation_schema(
+        root_dir,
+        project_id=project_id,
+        paper_id=paper_id,
+        explicit_path=Path(schema_path) if schema_path else None,
+    )
+
     conn = sqlite3.connect(db_path)
+    if schema.figures:
+        target_fig = None
+        if figure_id:
+            target_fig = next((f for f in schema.figures if f.get("id") == figure_id), None)
+        elif schema_path or (project_id and paper_id):
+            target_fig = schema.figures[0]
+        if target_fig is not None and target_fig.get("id") != "eval_retrieval_comparison":
+            try:
+                render_figure_from_spec(conn, target_fig, out_png_path)
+            finally:
+                conn.close()
+            print(f"[generate_eval_figures] [OK] Generated schema-driven figure: {out_png_path}")
+            return
+
     cursor = conn.cursor()
 
     query = """

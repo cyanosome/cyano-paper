@@ -8,11 +8,18 @@
 
 from __future__ import annotations
 
+import argparse
 import ast
 import re
 import sys
+from collections import Counter
 from pathlib import Path
 from typing import Any, Dict, List, Set
+
+try:
+    from scripts.project_context import resolve_target_code_repo
+except ImportError:
+    from project_context import resolve_target_code_repo
 
 
 def extract_fastapi_routes(router_path: Path) -> List[Dict[str, str]]:
@@ -98,10 +105,69 @@ def extract_pydantic_models(schema_path: Path) -> List[Dict[str, Any]]:
     return models
 
 
+def generate_generic_overview(external_root: Path, output_path: Path) -> None:
+    """任意の実装リポジトリから汎用的なディレクトリ・モジュール・API構造サマリーを生成する"""
+    ext_counts: Counter[str] = Counter()
+    top_dirs: Set[str] = set()
+    py_modules: List[Dict[str, Any]] = []
+    routes_all: List[Dict[str, str]] = []
+
+    skip = {".git", ".venv", "node_modules", "__pycache__", ".pytest_cache", "dist", "build"}
+    for p in sorted(external_root.rglob("*")):
+        if any(part in skip for part in p.parts):
+            continue
+        rel = p.relative_to(external_root)
+        if len(rel.parts) > 1 and rel.parts[0]:
+            top_dirs.add(rel.parts[0])
+        if p.is_file():
+            ext_counts[p.suffix.lower() or "(no_ext)"] += 1
+            if p.suffix.lower() == ".py" and len(py_modules) < 40:
+                routes = extract_fastapi_routes(p)
+                routes_all.extend(routes)
+                try:
+                    tree = ast.parse(p.read_text(encoding="utf-8"))
+                    classes = [n.name for n in tree.body if isinstance(n, ast.ClassDef)]
+                    funcs = [n.name for n in tree.body if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef))]
+                    if classes or funcs:
+                        py_modules.append({"path": str(rel), "classes": classes[:8], "funcs": funcs[:8]})
+                except Exception:
+                    pass
+
+    lines: List[str] = [
+        f"# {external_root.name} システム実装概要 (Generic Architecture Index)",
+        "",
+        f"> 自動インデックス対象リポジトリ: `{external_root}`",
+        "",
+        "## 1. トップレベル構成とファイル統計",
+        "",
+        f"- **主要ディレクトリ**: {', '.join(f'`{d}/`' for d in sorted(top_dirs)) or '(root only)'}",
+        f"- **拡張子別ファイル数**: {', '.join(f'`{ext}`: {cnt}' for ext, cnt in ext_counts.most_common(10))}",
+        "",
+        "## 2. Python モジュール・クラス一覧",
+        "",
+    ]
+    for m in py_modules:
+        cls_s = ", ".join(m["classes"]) if m["classes"] else "-"
+        fn_s = ", ".join(m["funcs"]) if m["funcs"] else "-"
+        lines.append(f"- **`{m['path']}`**: classes=[{cls_s}], funcs=[{fn_s}]")
+
+    if routes_all:
+        lines.extend(["", "## 3. 検出された API エンドポイント", ""])
+        for r in routes_all[:30]:
+            lines.append(f"- `{r['method']} {r['path']}` (`{r['func_name']}`): {r['description']}")
+
+    output_path.parent.mkdir(parents=True, exist_ok=True)
+    output_path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+
+
 def generate_system_overview(external_root: Path, output_path: Path) -> None:
-    """external/course-navigator から構造情報を抽出し context/system_overview.md を生成する"""
+    """外部実装リポジトリから構造情報を抽出し system_overview.md を生成する"""
     if not external_root.exists():
         raise FileNotFoundError(f"外部実装リポジトリが見つかりません: {external_root}")
+
+    if not (external_root / "ingestion" / "src" / "parsers" / "komazawa").exists():
+        generate_generic_overview(external_root, output_path)
+        return
 
     lines: List[str] = [
         "# Course Navigator システム実装概要 (Single Source of Architecture & Code)",
@@ -311,11 +377,23 @@ def generate_system_overview(external_root: Path, output_path: Path) -> None:
 
 
 def main() -> int:
-    repo_root = Path(__file__).resolve().parent.parent
-    external_root = repo_root / "external" / "course-navigator"
-    output_path = repo_root / "context" / "system_overview.md"
+    parser = argparse.ArgumentParser(description="実装資産 システム構造インデックス自動生成")
+    parser.add_argument("--project", type=str, default=None, help="プロジェクトID (projects/<project_id>/)")
+    parser.add_argument("--repo-name", type=str, default=None, help="project.yaml 内のリポジトリ名")
+    parser.add_argument("--repo-path", type=str, default=None, help="対象の実装リポジトリパス (省略時は自動解決)")
+    parser.add_argument("--output", type=str, default=None, help="出力先ファイルパス (デフォルト: context/system_overview.md)")
+    args = parser.parse_args()
 
-    print("=== 実装資産 (course-navigator) システム構造インデックス自動生成 ===")
+    repo_root = Path(__file__).resolve().parent.parent
+    external_root = resolve_target_code_repo(
+        repo_root=repo_root,
+        project_id=args.project,
+        cli_path=args.repo_path,
+        repo_name=args.repo_name,
+    )
+    output_path = Path(args.output).resolve() if args.output else (repo_root / "context" / "system_overview.md")
+
+    print("=== 実装資産 システム構造インデックス自動生成 ===")
     print(f"  入力元: {external_root}")
     print(f"  出力先: {output_path}")
 

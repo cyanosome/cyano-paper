@@ -18,6 +18,7 @@ from typing import Any, Dict, List, Optional, Tuple
 import yaml
 from mcp.server.mcpserver import MCPServer
 from services.mcp_hub.tools.base import BaseTool
+from scripts.evaluation_schema import EvaluationSchema, load_evaluation_schema
 
 # 破壊的・変更系SQLキーワードを拒絶する正規表現
 DISALLOWED_SQL_PATTERN = re.compile(
@@ -53,12 +54,26 @@ REQUIRED_PHASE2_TABLES = ("phase2_pareto_results", "phase2_category_results")
 
 
 class MetricsTool(BaseTool):
-    """実験データベースに対する安全な読取専用アクセスおよび Phase 2 数値裏付け突合ツール"""
+    """実験データベースに対する安全な読取専用アクセスおよびスキーマ駆動数値裏付け突合ツール"""
 
-    def __init__(self, workspace_root: Path | None = None) -> None:
+    def __init__(
+        self,
+        workspace_root: Path | None = None,
+        project_id: Optional[str] = None,
+        paper_id: Optional[str] = None,
+    ) -> None:
         self.workspace_root = workspace_root or Path.cwd()
-        self.config_path = self.workspace_root / "config" / "target_conf.yaml"
+        self.project_id = project_id
+        self.paper_id = paper_id
+        if project_id and paper_id:
+            p_cfg = self.workspace_root / "projects" / project_id / "papers" / paper_id / "paper.yaml"
+            self.config_path = p_cfg if p_cfg.exists() else (self.workspace_root / "config" / "target_conf.yaml")
+        else:
+            self.config_path = self.workspace_root / "config" / "target_conf.yaml"
         self.db_path = self.workspace_root / "data" / "experiments.db"
+        self.schema: EvaluationSchema = load_evaluation_schema(
+            self.workspace_root, project_id=project_id, paper_id=paper_id
+        )
 
     @property
     def name(self) -> str:
@@ -123,22 +138,22 @@ class MetricsTool(BaseTool):
         """明示指定があればそれを検証し、未指定なら config/target_conf.yaml から厳格取得する。"""
         active_id, _, _ = self._load_evaluation_config()
         target_id = requested_id.strip() if isinstance(requested_id, str) and requested_id.strip() else active_id
-        if target_id in BLOCKED_LEGACY_EXPERIMENT_IDS:
+        if target_id in self.schema.blocked_legacy_experiment_ids:
             raise ValueError(
                 f"[LEGACY_DATA_BLOCKED] '{target_id}' は開発初期のダミーデータであるため、執筆フェーズでは参照禁止です。"
-                f"config/target_conf.yaml の evaluation.active_experiment_id（例: '{active_id}'）を使用してください。"
+                f"evaluation.active_experiment_id（例: '{active_id}'）を使用してください。"
             )
         return target_id
 
     def _assert_phase2_tables_ready(self, cur: sqlite3.Cursor, exp_id: str, db_rel: str) -> None:
-        """Phase 2 正規テーブルの存在および対象実験データの存在を Fail-Fast で検証する。"""
+        """evaluation_schema.yaml の必須テーブルの存在を Fail-Fast で検証する。"""
         cur.execute("SELECT name FROM sqlite_master WHERE type = 'table';")
         existing_tables = {row["name"] for row in cur.fetchall()}
-        missing_tables = [tbl for tbl in REQUIRED_PHASE2_TABLES if tbl not in existing_tables]
+        missing_tables = [tbl for tbl in self.schema.required_tables if tbl not in existing_tables]
         if missing_tables:
             raise RuntimeError(
-                f"{db_rel} に必須の Phase 2 テーブルが見つかりません: {', '.join(missing_tables)} "
-                "（scripts/init_experiments_db.py を実行してください）"
+                f"{db_rel} に必須の実験テーブルが見つかりません: {', '.join(missing_tables)} "
+                "（scripts/init_experiments_db.py 等で DB を初期化してください）"
             )
 
     def _lookup_method_row(
@@ -213,13 +228,17 @@ class MetricsTool(BaseTool):
                     "rows": [],
                 }
 
-            if LEGACY_SQL_PATTERN.search(cleaned_sql):
+            blocked_tokens = sorted(self.schema.blocked_legacy_tables | self.schema.blocked_legacy_experiment_ids)
+            if blocked_tokens and re.search(
+                r"\b(" + "|".join(re.escape(t) for t in blocked_tokens) + r")\b",
+                cleaned_sql,
+                re.IGNORECASE,
+            ):
                 return {
                     "success": False,
                     "error": (
-                        "[LEGACY_DATA_BLOCKED] レガシーテーブル 'benchmark_results' およびダミー実験 "
-                        "'exp_course_navi_01' へのクエリは禁止されています。"
-                        "phase2_pareto_results または phase2_category_results を参照してください。"
+                        f"[LEGACY_DATA_BLOCKED] ブロック対象 ({', '.join(blocked_tokens)}) へのクエリは禁止されています。"
+                        f"許可テーブル ({', '.join(self.schema.allowed_tables)}) を参照してください。"
                     ),
                     "rows": [],
                 }
@@ -267,40 +286,21 @@ class MetricsTool(BaseTool):
 
                     self._assert_phase2_tables_ready(cur, target_id, db_rel)
 
-                    cur.execute(
-                        """
-                        SELECT condition_id, method_name, prereq_satisfaction_rate,
-                               semantic_relevance_ndcg10, latency_med_ms, role_description
-                        FROM phase2_pareto_results
-                        WHERE experiment_id = ?
-                        ORDER BY condition_id ASC;
-                        """,
-                        (target_id,),
-                    )
-                    pareto_rows = [dict(row) for row in cur.fetchall()]
-
-                    cur.execute(
-                        """
-                        SELECT category_id, category_name, condition_id, method_name,
-                               recall_at_5, ndcg_at_5, recall_at_10, ndcg_at_10,
-                               pvr_at_10, ppc_at_10, csr_at_10, forbidden_at_10,
-                               latency_med_ms, n_query
-                        FROM phase2_category_results
-                        WHERE experiment_id = ?
-                        ORDER BY category_id ASC, condition_id ASC;
-                        """,
-                        (target_id,),
-                    )
-                    category_rows = [dict(row) for row in cur.fetchall()]
+                    results_by_table: Dict[str, List[Dict[str, Any]]] = {}
+                    for tbl in self.schema.allowed_tables:
+                        cur.execute(
+                            "SELECT name FROM sqlite_master WHERE type = 'table' AND name = ?;",
+                            (tbl,),
+                        )
+                        if not cur.fetchone():
+                            continue
+                        cur.execute(f"SELECT * FROM {tbl} WHERE experiment_id = ?;", (target_id,))
+                        results_by_table[tbl] = [dict(row) for row in cur.fetchall()]
                 finally:
                     conn.close()
 
-                if not pareto_rows or not category_rows:
-                    missing_parts = []
-                    if not pareto_rows:
-                        missing_parts.append("phase2_pareto_results")
-                    if not category_rows:
-                        missing_parts.append("phase2_category_results")
+                missing_parts = [tbl for tbl in self.schema.required_tables if not results_by_table.get(tbl)]
+                if missing_parts:
                     return {
                         "found": False,
                         "error": (
@@ -309,15 +309,17 @@ class MetricsTool(BaseTool):
                         ),
                     }
 
-                return {
+                resp: Dict[str, Any] = {
                     "found": True,
                     "active_experiment_id": target_id,
-                    "config_source": "config/target_conf.yaml",
+                    "config_source": str(self.config_path.name),
                     "db_path": db_rel,
                     "experiment": dict(exp_row),
-                    "phase2_pareto_results": pareto_rows,
-                    "phase2_category_results": category_rows,
+                    "results_by_table": results_by_table,
                 }
+                for tbl, rows in results_by_table.items():
+                    resp[tbl] = rows
+                return resp
             except Exception as e:
                 return {"found": False, "error": f"データ取得エラー: {e}"}
 
@@ -336,43 +338,45 @@ class MetricsTool(BaseTool):
             tolerance: float = 0.05,
             experiment_id: Optional[str] = None,
             category_id: Optional[str] = None,
+            table: Optional[str] = None,
         ) -> Dict[str, Any]:
             metric_key = metric_name.strip()
-            if metric_key in LEGACY_METRIC_NAMES:
+            if metric_key in self.schema.blocked_legacy_metrics:
                 return {
                     "verified": False,
                     "error": (
-                        f"[LEGACY_DATA_BLOCKED] '{metric_key}' はレガシーテーブル benchmark_results 専用の指標であるため検証禁止です。"
-                        f"Phase 2 指標（全体: {sorted(PARETO_ALLOWED_METRICS)}, カテゴリ別: {sorted(CATEGORY_ALLOWED_METRICS)}）を指定してください。"
+                        f"[LEGACY_DATA_BLOCKED] '{metric_key}' はブロック対象指標であるため検証禁止です。"
+                        f"スキーマ許可指標（{ {k: sorted(v) for k, v in self.schema.allowed_metrics_by_table.items()} }）を指定してください。"
                     ),
                 }
 
             cat_norm = category_id.strip() if isinstance(category_id, str) and category_id.strip() else None
-            if cat_norm is not None:
+            if table and table.strip():
+                target_table = table.strip()
+            elif cat_norm is not None and "phase2_category_results" in self.schema.allowed_metrics_by_table:
                 target_table = "phase2_category_results"
-                if metric_key not in CATEGORY_ALLOWED_METRICS:
-                    return {
-                        "verified": False,
-                        "error": (
-                            f"カテゴリ別検証 (table={target_table}) で無効な指標名 '{metric_key}' が指定されました。"
-                            f"利用可能: {sorted(CATEGORY_ALLOWED_METRICS)}"
-                        ),
-                    }
-            else:
+            elif "phase2_pareto_results" in self.schema.allowed_metrics_by_table and cat_norm is None:
                 target_table = "phase2_pareto_results"
-                if metric_key not in PARETO_ALLOWED_METRICS:
-                    hint = (
-                        f"なお '{metric_key}' はカテゴリ別指標のため category_id ('Cat1'〜'Cat4') の指定が必須です。"
-                        if metric_key in CATEGORY_ALLOWED_METRICS
-                        else ""
-                    )
-                    return {
-                        "verified": False,
-                        "error": (
-                            f"全体パレート検証 (table={target_table}) で無効な指標名 '{metric_key}' が指定されました。"
-                            f"利用可能: {sorted(PARETO_ALLOWED_METRICS)}。{hint}"
-                        ),
-                    }
+            else:
+                # 汎用スキーマ: metric_key を持つ許可テーブルを自動探索
+                matched_tbl = next(
+                    (t for t, cols in self.schema.allowed_metrics_by_table.items() if metric_key in cols),
+                    None,
+                )
+                target_table = matched_tbl or (self.schema.allowed_tables[0] if self.schema.allowed_tables else "phase2_pareto_results")
+
+            allowed_cols = self.schema.allowed_metrics_by_table.get(target_table, set())
+            if allowed_cols and metric_key not in allowed_cols:
+                hint = ""
+                if target_table == "phase2_pareto_results" and metric_key in self.schema.allowed_metrics_by_table.get("phase2_category_results", set()):
+                    hint = "なおこの指標はカテゴリ別指標のため category_id ('Cat1'〜'Cat4') の指定が必須です。"
+                return {
+                    "verified": False,
+                    "error": (
+                        f"検証 (table={target_table}) で無効な指標名 '{metric_key}' が指定されました。"
+                        f"利用可能: {sorted(allowed_cols)}。{hint}"
+                    ),
+                }
 
             try:
                 target_id = self._resolve_experiment_id(experiment_id)
