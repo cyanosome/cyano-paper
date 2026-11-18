@@ -7,7 +7,8 @@ description: >-
 # academic-paper-survey スキル定義書
 
 ## 概要
-`academic-paper-survey` スキルは、情報工学・HCI分野の学術論文における第1章（背景・選択過負荷・損失回避・探索摩擦・専門知識の非対称性）および第2章（関連研究サーベイ・4軸差分マトリクス）の書誌情報検証・ステージング・論拠固定を自律的に遂行する専門ワークフローを提供します。
+`academic-paper-survey` スキルは、外部の**論文調査基盤（Google Drive + Zotero）**と連携し、エクスポートされた検証済み BibTeX（`bib/verified_references.bib`）および調査ノート（`context/survey_notes/*.md` 等）を Read-Only で取り込み、Track A 原稿の `[CITE_SLOT]` / `[SURVEY_SLOT]` へ遅延注入するための適合マッピングを行うワークフローを提供します。
+（※外部調査基盤が未接続の場合のみ、既存の `literature_*` MCP ツール群をフォールバックとして利用します。本システム側で独自の PDF 管理やサーベイカード DB を重複構築することは禁止します。）
 
 ## 対象ロール
 - **Survey & Citation Specialist** (`survey_specialist`) — Stage 1（外部検索・検証・`bib/candidates.bib` へのステージング）を担当

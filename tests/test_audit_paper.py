@@ -186,3 +186,29 @@ def test_json_report_structure(temp_workspace: Path):
     assert "score_u_t" in data["summary"]
     assert "passed" in data["summary"]
     assert len(data["chapters"]) == 7
+
+
+def test_strict_phase_enables_four_deterministic_guards(temp_workspace: Path):
+    """strict フェーズ時のみ 4大決定論的ガードが PaperAuditor に統合適用されること"""
+    rel = temp_workspace / "src" / "02_related_work.md"
+    rel.write_text(
+        "# 2. 関連研究\n\n"
+        "選択過負荷(Choice Over Load)に対する直交要因比較実験は一切存在しない。\n\n"
+        "| 手法 | 特徴 |\n| --- | --- |\n| A | B |\n",
+        encoding="utf-8",
+    )
+
+    # ideation では 4大ガードは発動しない
+    ideation_auditor = PaperAuditor(repo_root=temp_workspace, phase="ideation")
+    ideation_auditor.run_audit()
+    ideation_cats = [f.category for f in ideation_auditor.findings]
+    assert not any("PAREN_REDUNDANCY" in c or "TERM_DRIFT" in c or "EXCESSIVE_TABLES" in c for c in ideation_cats)
+
+    # strict では 4大ガードすべてが発動し、U(t) に加算される
+    strict_auditor = PaperAuditor(repo_root=temp_workspace, phase="strict")
+    strict_auditor.run_audit()
+    strict_cats = [f.category for f in strict_auditor.findings]
+    assert any("PAREN_REDUNDANCY" in c for c in strict_cats)
+    assert any("TERM_DRIFT" in c for c in strict_cats)
+    assert any("非中立・メタ表現" in c for c in strict_cats)
+    assert any("EXCESSIVE_TABLES" in c for c in strict_cats)

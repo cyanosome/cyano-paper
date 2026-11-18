@@ -37,6 +37,28 @@ except ImportError:
     except ImportError:
         validate_anchor_file = None
 
+try:
+    from scripts.lint_guards import (
+        extract_ssot_vocabulary,
+        infer_chapter_role,
+        load_lint_policy,
+        mask_non_prose,
+        run_all_guards,
+    )
+except ImportError:
+    from lint_guards import (
+        extract_ssot_vocabulary,
+        infer_chapter_role,
+        load_lint_policy,
+        mask_non_prose,
+        run_all_guards,
+    )
+
+try:
+    from scripts.slot_validator import run_slot_validations
+except ImportError:
+    from slot_validator import run_slot_validations
+
 
 # ANSI カラーコード
 class Color:
@@ -171,7 +193,12 @@ class PaperAuditor:
         self.chapters = DEFAULT_CHAPTERS
         self.phase = phase
         self.citation_mode = citation_mode
+        self.max_pages = 6
         self.load_config()
+        self.lint_policy = load_lint_policy(repo_root)
+        self._ssot_corpus: str = ""
+        self._explicit_terms: set[str] = set()
+        self._full_corpus_masked: str = ""
 
         if self._explicit_bib_file:
             self.bib_path = repo_root / self._explicit_bib_file
@@ -210,6 +237,8 @@ class PaperAuditor:
                     self.phase = fc.get("writing_phase", "ideation")
                 if self.citation_mode is None:
                     self.citation_mode = fc.get("citation_mode", "llm_assisted")
+                if isinstance(fc.get("max_pages"), int) and fc["max_pages"] > 0:
+                    self.max_pages = fc["max_pages"]
         except Exception:
             if self.phase is None:
                 self.phase = "ideation"
@@ -403,6 +432,49 @@ class PaperAuditor:
                     )
                 )
 
+        # 6. strict フェーズ限定の 4大決定論的ガード (造語・括弧併記・非中立表現・過剰な表)
+        chapter_role = infer_chapter_role(ch.file_name)
+        guard_findings = run_all_guards(
+            phase=self.phase,
+            chapter_role=chapter_role,
+            rel_path=str(rel_path),
+            raw_text=raw_content,
+            full_corpus_masked=self._full_corpus_masked or mask_non_prose(raw_content),
+            ssot_corpus=self._ssot_corpus,
+            explicit_terms=self._explicit_terms,
+            max_pages=self.max_pages,
+            policy=self.lint_policy,
+        )
+        for gf in guard_findings:
+            self.findings.append(
+                Finding(
+                    severity=gf.severity,
+                    category=gf.category,
+                    file=gf.file,
+                    line=gf.line,
+                    message=gf.message,
+                    snippet=gf.snippet,
+                )
+            )
+
+        # 7. 空欄スロット残存検査 (ideation=INFO, strict=BLOCKER) & 並列引用過多検知
+        slot_findings = run_slot_validations(
+            phase=self.phase,
+            rel_path=str(rel_path),
+            raw_text=raw_content,
+        )
+        for sf in slot_findings:
+            self.findings.append(
+                Finding(
+                    severity=sf.severity,
+                    category=sf.category,
+                    file=sf.file,
+                    line=sf.line,
+                    message=sf.message,
+                    snippet=sf.snippet,
+                )
+            )
+
     def audit_cross_references(self) -> None:
         """相互参照の未定義チェック"""
         for kind, name in [("fig", "図参照"), ("tbl", "表参照"), ("eq", "数式参照"), ("lst", "コード参照")]:
@@ -509,9 +581,25 @@ class PaperAuditor:
                     )
                 )
 
+    def _prepare_guard_context(self) -> None:
+        """4大決定論的ガード用の SSOT 語彙と全章マスク済みコーパスを構築する"""
+        self._ssot_corpus, self._explicit_terms = extract_ssot_vocabulary(
+            repo_root=self.repo_root,
+            target_dir=self.target_dir,
+            anchor_path=self.anchor_path,
+            policy=self.lint_policy,
+        )
+        corpus_parts: list[str] = []
+        for ch in self.chapters:
+            fp = self.target_dir / ch.file_name
+            if fp.exists():
+                corpus_parts.append(mask_non_prose(fp.read_text(encoding="utf-8")))
+        self._full_corpus_masked = "\n".join(corpus_parts)
+
     def run_audit(self) -> None:
         self.load_bibliography()
         self.audit_anchor()
+        self._prepare_guard_context()
         for ch in self.chapters:
             self.audit_chapter_file(ch)
         self.audit_cross_references()

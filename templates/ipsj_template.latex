@@ -45,6 +45,11 @@ $endif$
 %% URL 表示設定
 \usepackage{url}
 
+$if(copyright_year)$
+%% コピーライト年号設定
+\setcounter{year}{$copyright_year$}
+$endif$
+
 \begin{document}
 
 %% タイトル
