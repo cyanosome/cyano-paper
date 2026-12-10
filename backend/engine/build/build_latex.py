@@ -52,8 +52,8 @@ def get_workspace_root() -> Path:
     return Path(__file__).resolve().parents[3]
 
 
-def postprocess_latex_content(tex: str) -> str:
-    """Pandoc が生成した LaTeX ソースを情報処理学会 2段組仕様に最適化する"""
+def postprocess_latex_content(tex: str, mode: str = "ipsj_twocolumn") -> str:
+    """Pandoc が生成した LaTeX ソースを学会テンプレート仕様に最適化する"""
     def repl_table(m):
         full = m.group(0)
         # 1. 2段組全幅 (wide) か 1段組 (single) かの判定
@@ -112,9 +112,10 @@ def postprocess_latex_content(tex: str) -> str:
         ]
         return '\n'.join(res)
 
-    # 1. longtable を 2段組用 table* に変換
-    pattern = re.compile(r'\\begin\{longtable\}\[\]\{@\{.*?\\end\{longtable\}', re.DOTALL)
-    tex = pattern.sub(repl_table, tex)
+    if mode == "ipsj_twocolumn":
+        # 1. longtable を 2段組用 table* に変換
+        pattern = re.compile(r'\\begin\{longtable\}\[\]\{@\{.*?\\end\{longtable\}', re.DOTALL)
+        tex = pattern.sub(repl_table, tex)
 
     # 2. セクション見出しの先頭に手動採番が残存している場合の防衛的除去
     def repl_heading(m):
@@ -171,8 +172,9 @@ def postprocess_latex_content(tex: str) -> str:
                 '\\end{figure}'
             )
 
-    figure_pattern = re.compile(r'\\begin\{figure\}.*?\\end\{figure\}', re.DOTALL)
-    tex = figure_pattern.sub(repl_figure, tex)
+    if mode == "ipsj_twocolumn":
+        figure_pattern = re.compile(r'\\begin\{figure\}.*?\\end\{figure\}', re.DOTALL)
+        tex = figure_pattern.sub(repl_figure, tex)
 
     # 5. \text{...} 内の裸のアンダースコアのエスケープ
     def repl_text_underscore(m):
@@ -201,12 +203,12 @@ def postprocess_latex_content(tex: str) -> str:
     return tex
 
 
-def postprocess_latex_file(tex_file: Path | str) -> None:
+def postprocess_latex_file(tex_file: Path | str, mode: str = "ipsj_twocolumn") -> None:
     path = Path(tex_file)
     if not path.exists():
         return
     text = path.read_text(encoding="utf-8")
-    processed = postprocess_latex_content(text)
+    processed = postprocess_latex_content(text, mode=mode)
     path.write_text(processed, encoding="utf-8")
 
 
@@ -244,6 +246,18 @@ def _collect_source_files(
     return abstract_file, body_files, ack_file, appendix_file
 
 
+def _stage_preprocessed_files(preprocessed_files: list[Path], preproc_dir: Path) -> list[Path]:
+    """前処理済みファイルを必ず preproc_dir へ配置し、元原稿 (src/drafts) への書き込みを防止する。"""
+    preproc_dir.mkdir(parents=True, exist_ok=True)
+    staged: list[Path] = []
+    for p in preprocessed_files:
+        dest = preproc_dir / p.name
+        if p.resolve() != dest.resolve():
+            shutil.copy2(p, dest)
+        staged.append(dest)
+    return staged
+
+
 def _inject_section_markers(preprocessed_files: list[Path], chapter_stems: list[str]) -> None:
     """Pandoc 出力から sections/<stem>.tex へ分離できるよう章先頭へ生 LaTeX マーカーを挿入する。"""
     for fpath, stem in zip(preprocessed_files[1:], chapter_stems):
@@ -262,11 +276,20 @@ def _write_overleaf_project(
     workspace_root: Path,
     bib_style: str = "ipsjsort",
     society_assets_dir: str = "templates/ipsj",
+    tex_engine: str = "platex",
+    bib_engine: str = "pbibtex",
+    paper_base: Path | None = None,
 ) -> Path:
     """単一 LaTeX 文字列を Overleaf 互換構成 (main.tex + sections/*.tex + 補助一式) へ展開する。"""
     sections_dir = project_dir / "sections"
     if sections_dir.exists():
-        shutil.rmtree(sections_dir)
+        shutil.rmtree(sections_dir, ignore_errors=True)
+        if sections_dir.exists():
+            for old_f in sections_dir.glob("*.tex"):
+                try:
+                    old_f.unlink()
+                except OSError:
+                    pass
     sections_dir.mkdir(parents=True, exist_ok=True)
 
     # 参考文献ブロック以前を抽出し、末尾の \bibliographystyle / \end{document} を分離
@@ -332,20 +355,31 @@ def _write_overleaf_project(
     bib_text = bib_file.read_text(encoding="utf-8").replace("author = {Prabhas, },", "author = {Prabhas},")
     (project_dir / "references.bib").write_text(bib_text, encoding="utf-8")
 
-    # Overleaf 用 latexmkrc（platex + pbibtex + dvipdfmx）
-    (project_dir / "latexmkrc").write_text(
-        "$latex = 'platex -kanji=utf8 -synctex=1 -interaction=nonstopmode %O %S';\n"
-        "$bibtex = 'pbibtex -kanji=utf8 %O %B';\n"
-        "$dvipdf = 'dvipdfmx %O -o %D %S';\n"
-        "$makeindex = 'mendex -U %O -o %D %S';\n"
-        "$pdf_mode = 3;\n",
-        encoding="utf-8",
-    )
+    # Overleaf 用 latexmkrc（SocietyProfile の tex_engine / bib_engine に準拠）
+    if tex_engine in {"lualatex", "xelatex"}:
+        pdf_mode = 4 if tex_engine == "lualatex" else 5
+        latexmk_content = (
+            f"$pdflatex = '{tex_engine} -synctex=1 -interaction=nonstopmode %O %S';\n"
+            f"$bibtex = '{bib_engine} %O %B';\n"
+            f"$pdf_mode = {pdf_mode};\n"
+        )
+    else:
+        latexmk_content = (
+            f"$latex = '{tex_engine} -kanji=utf8 -synctex=1 -interaction=nonstopmode %O %S';\n"
+            f"$bibtex = '{bib_engine} -kanji=utf8 %O %B';\n"
+            "$dvipdf = 'dvipdfmx %O -o %D %S';\n"
+            "$makeindex = 'mendex -U %O -o %D %S';\n"
+            "$pdf_mode = 3;\n"
+        )
+    (project_dir / "latexmkrc").write_text(latexmk_content, encoding="utf-8")
 
-    # 参照画像を相対パス維持でコピー
+    # 参照画像を相対パス維持でコピー（workspace_root と paper_base の双方を探索）
     for rel_img in sorted(referenced_images):
-        src_img = workspace_root / rel_img
-        if src_img.exists():
+        candidates = [workspace_root / rel_img]
+        if paper_base is not None:
+            candidates.append(paper_base / rel_img)
+        src_img = next((c for c in candidates if c.exists()), None)
+        if src_img is not None:
             dst_img = project_dir / rel_img
             dst_img.parent.mkdir(parents=True, exist_ok=True)
             shutil.copy2(src_img, dst_img)
@@ -379,18 +413,87 @@ def package_overleaf_zip(project_dir: Path, zip_path: Path) -> Path:
     return zip_path
 
 
+def _docker_compose_base(workspace_root: Path) -> list[str]:
+    """infra/compose.yaml を指す Docker Compose ベースコマンドを返す。"""
+    infra_compose = workspace_root / "infra" / "compose.yaml"
+    if infra_compose.exists():
+        return ["docker", "compose", "-f", str(infra_compose)]
+    return ["docker", "compose"]
+
+
+def _is_docker_available() -> bool:
+    if shutil.which("docker") is None:
+        return False
+    try:
+        ping = subprocess.run(
+            ["docker", "info"],
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            timeout=10,
+        )
+        return ping.returncode == 0
+    except Exception:
+        return False
+
+
+def _run_pandoc_via_docker(
+    workspace_root: Path,
+    preprocessed_files: list[Path],
+    combined_tmp: Path,
+    template_path: Path,
+    crossref_config: Path,
+    bib_file: Path,
+) -> subprocess.CompletedProcess[str]:
+    """infra/compose.yaml の pandoc コンテナ上で Markdown -> LaTeX 変換を実行する。"""
+    import shlex
+
+    def _rel(p: Path) -> str:
+        return f"/workspace/{p.resolve().relative_to(workspace_root.resolve()).as_posix()}"
+
+    pandoc_args = [
+        "pandoc",
+        *[_rel(f) for f in preprocessed_files],
+        "--from=markdown+east_asian_line_breaks+table_captions",
+        "--to=latex",
+        "--natbib",
+        f"--output={_rel(combined_tmp)}",
+        f"--template={_rel(template_path)}",
+        "--filter=pandoc-crossref",
+        f"-McrossrefYaml={_rel(crossref_config)}",
+        f"--bibliography={_rel(bib_file)}",
+    ]
+    container_cmd = " ".join(shlex.quote(a) for a in pandoc_args)
+    cmd = [*_docker_compose_base(workspace_root), "run", "--rm", "--entrypoint", "/bin/sh", "pandoc", "-c", container_cmd]
+    return subprocess.run(
+        cmd,
+        cwd=str(workspace_root),
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+        timeout=180,
+    )
+
+
 def build_intermediate_latex(
     target: str = "paper",
     workspace_root: Path | None = None,
     project_id: str | None = None,
     paper_id: str | None = None,
+    runner: str = "auto",
 ) -> Path:
     root = workspace_root or get_workspace_root()
     from backend.engine.context.society_profile import load_society_profile
     society_profile = load_society_profile(root, project_id=project_id, paper_id=paper_id)
     bib_style = society_profile.bib_style
     society_assets_dir = society_profile.assets_dir
+    tex_engine = society_profile.tex_engine
+    bib_engine = society_profile.bib_engine
+    postprocess_mode = society_profile.postprocess_mode
 
+    ctx = None
     chapter_specs = None
     if project_id and paper_id:
         from backend.engine.context.project_context import resolve_paper_context
@@ -447,11 +550,7 @@ def build_intermediate_latex(
     # 評価実験グラフの自動生成 (DB更新追従)
     paper_base = src_dir.parent if (project_id and paper_id) else root
     eval_fig = paper_base / "assets" / "eval_retrieval_comparison.png"
-    db_file = (
-        ctx.experiments_db_path
-        if (project_id and paper_id and "ctx" in locals())
-        else (root / "data" / "experiments.db")
-    )
+    db_file = ctx.experiments_db_path if ctx is not None else (root / "data" / "experiments.db")
     if db_file.exists() and (not eval_fig.exists() or db_file.stat().st_mtime > eval_fig.stat().st_mtime):
         try:
             from backend.engine.build.generate_eval_figures import generate_evaluation_figures
@@ -459,7 +558,14 @@ def build_intermediate_latex(
         except Exception as e:
             print(f"[build_latex] [WARN] Evaluation figure generation failed: {e}")
 
-    preprocessed_files = preprocess_markdown_files(all_files, workspace_root=root, temp_dir=preproc_dir)
+    mermaid_cache_dir = (ctx.assets_dir / "mermaid_cache") if ctx is not None else (root / "assets" / "mermaid_cache")
+    preprocessed_files = preprocess_markdown_files(
+        all_files,
+        workspace_root=root,
+        temp_dir=preproc_dir,
+        cache_dir=mermaid_cache_dir,
+    )
+    preprocessed_files = _stage_preprocessed_files(preprocessed_files, preproc_dir)
     _inject_section_markers(preprocessed_files, chapter_stems)
 
     template_path = root / society_profile.template_latex
@@ -471,57 +577,64 @@ def build_intermediate_latex(
         if (paper_base / "crossref_config.yaml").exists()
         else (root / "config" / "crossref_config.yaml")
     )
-    if project_id and paper_id and "ctx" in locals():
-        bib_file = ctx.bib_path
-    else:
-        bib_file = resolve_active_bib_path(root)
+    bib_file = ctx.bib_path if ctx is not None else resolve_active_bib_path(root)
 
     env = os.environ.copy()
     local_app_pandoc_dir = os.path.expandvars(r"%LOCALAPPDATA%\Pandoc")
     if local_app_pandoc_dir not in env.get("PATH", ""):
         env["PATH"] = f"{local_app_pandoc_dir};" + env.get("PATH", "")
 
-    pandoc_bin = shutil.which("pandoc", path=env["PATH"])
-    if not pandoc_bin and os.path.exists(os.path.join(local_app_pandoc_dir, "pandoc.exe")):
+    pandoc_bin = None if runner == "docker" else shutil.which("pandoc", path=env["PATH"])
+    if runner != "docker" and not pandoc_bin and os.path.exists(os.path.join(local_app_pandoc_dir, "pandoc.exe")):
         pandoc_bin = os.path.join(local_app_pandoc_dir, "pandoc.exe")
 
-    if not pandoc_bin:
+    combined_tmp = preproc_dir / "_combined.tex"
+    if pandoc_bin:
+        has_crossref = (
+            shutil.which("pandoc-crossref", path=env.get("PATH", "")) is not None
+            or shutil.which("pandoc-crossref") is not None
+        )
+        cmd = [
+            str(pandoc_bin),
+            *[str(f) for f in preprocessed_files],
+            "--from=markdown+east_asian_line_breaks+table_captions",
+            "--to=latex",
+            "--natbib",
+            f"--output={combined_tmp}",
+            f"--template={template_path}",
+        ]
+        if has_crossref:
+            cmd.extend([
+                "--filter=pandoc-crossref",
+                f"-McrossrefYaml={crossref_config}",
+            ])
+        else:
+            print("[build_latex] [WARN] Host pandoc-crossref not found in PATH; running pandoc without filter for intermediate LaTeX generation.")
+        cmd.append(f"--bibliography={bib_file}")
+
+        print(f"[build_latex] Generating Overleaf modular LaTeX ({target}): {project_dir.name}/main.tex + sections/*.tex ...")
+        result = subprocess.run(
+            cmd, cwd=str(root), capture_output=True, text=True, encoding="utf-8", errors="replace", env=env
+        )
+    elif runner in {"auto", "docker"} and _is_docker_available():
+        print(f"[build_latex] Generating Overleaf modular LaTeX via Docker ({target}): {project_dir.name}/main.tex + sections/*.tex ...")
+        result = _run_pandoc_via_docker(
+            workspace_root=root,
+            preprocessed_files=preprocessed_files,
+            combined_tmp=combined_tmp,
+            template_path=template_path,
+            crossref_config=crossref_config,
+            bib_file=bib_file,
+        )
+    else:
         if main_tex.exists():
-            print(f"[build_latex] [INFO] Host pandoc not found. Utilizing existing Overleaf project: {main_tex}")
+            print(f"[build_latex] [INFO] Host pandoc not found and Docker unavailable. Utilizing existing Overleaf project: {main_tex}")
             return main_tex
         raise RuntimeError(
-            "pandoc がホスト環境に見つからず、既存の Overleaf プロジェクトも存在しません。"
-            "Docker Desktop を起動してコンテナビルドを実行するか、pandoc をインストールしてください。"
+            "pandoc がホスト環境に見つからず、Docker も利用できないため中間 LaTeX を生成できません。"
+            "Docker Desktop を起動して再実行するか、pandoc をインストールしてください。"
         )
 
-    has_crossref = (
-        shutil.which("pandoc-crossref", path=env.get("PATH", "")) is not None
-        or shutil.which("pandoc-crossref") is not None
-    )
-
-    combined_tmp = preproc_dir / "_combined.tex"
-    cmd = [
-        str(pandoc_bin),
-        *[str(f) for f in preprocessed_files],
-        "--from=markdown+east_asian_line_breaks+table_captions",
-        "--to=latex",
-        "--natbib",
-        f"--output={combined_tmp}",
-        f"--template={template_path}",
-    ]
-    if has_crossref:
-        cmd.extend([
-            "--filter=pandoc-crossref",
-            f"-McrossrefYaml={crossref_config}",
-        ])
-    else:
-        print("[build_latex] [WARN] Host pandoc-crossref not found in PATH; running pandoc without filter for intermediate LaTeX generation.")
-    cmd.append(f"--bibliography={bib_file}")
-
-    print(f"[build_latex] Generating Overleaf modular LaTeX ({target}): {project_dir.name}/main.tex + sections/*.tex ...")
-    result = subprocess.run(
-        cmd, cwd=str(root), capture_output=True, text=True, encoding="utf-8", errors="replace", env=env
-    )
     if result.returncode != 0:
         if main_tex.exists():
             print(f"[build_latex] [WARN] Pandoc execution failed ({result.stderr.strip()}). Falling back to existing {main_tex}")
@@ -529,7 +642,7 @@ def build_intermediate_latex(
         print(f"[build_latex] Pandoc Error:\n{result.stderr}", file=sys.stderr)
         raise RuntimeError(f"Pandoc failed with code {result.returncode}")
 
-    processed_tex = postprocess_latex_content(combined_tmp.read_text(encoding="utf-8"))
+    processed_tex = postprocess_latex_content(combined_tmp.read_text(encoding="utf-8"), mode=postprocess_mode)
     main_tex = _write_overleaf_project(
         combined_tex=processed_tex,
         project_dir=project_dir,
@@ -540,21 +653,30 @@ def build_intermediate_latex(
         workspace_root=root,
         bib_style=bib_style,
         society_assets_dir=society_assets_dir,
+        tex_engine=tex_engine,
+        bib_engine=bib_engine,
+        paper_base=paper_base,
     )
     print(f"[build_latex] [OK] Overleaf project generated: {project_dir} ({len(chapter_stems)} sections)")
     return main_tex
 
 
-def compile_latex_to_pdf(tex_path: Path, workspace_root: Path | None = None, target: str = "paper") -> Path:
+def compile_latex_to_pdf(
+    tex_path: Path,
+    workspace_root: Path | None = None,
+    target: str = "paper",
+    tex_engine: str = "platex",
+    runner: str = "auto",
+) -> Path:
     root = workspace_root or get_workspace_root()
     project_dir = tex_path.parent
     dist_dir = project_dir.parent
     local_pdf = project_dir / "main.pdf"
     out_pdf = dist_dir / ("sample_draft.pdf" if target == "sample" else "paper_draft.pdf")
 
-    # 1. ローカル latexmk + platex が利用可能な場合のみローカルコンパイルを試行
-    if shutil.which("latexmk") is not None and shutil.which("platex") is not None:
-        print(f"[build_latex] Compiling Overleaf project via local latexmk (platex) ...")
+    # 1. ローカル latexmk + tex_engine が利用可能な場合のみローカルコンパイルを試行
+    if runner != "docker" and shutil.which("latexmk") is not None and shutil.which(tex_engine) is not None:
+        print(f"[build_latex] Compiling Overleaf project via local latexmk ({tex_engine}) ...")
         extractbb_bin = shutil.which("extractbb")
         if extractbb_bin and (project_dir / "assets").exists():
             imgs = [str(p) for p in (project_dir / "assets").rglob("*") if p.suffix.lower() in {".png", ".jpg", ".pdf"}]
@@ -572,51 +694,44 @@ def compile_latex_to_pdf(tex_path: Path, workspace_root: Path | None = None, tar
             shutil.copy2(local_pdf, out_pdf)
             print(f"[build_latex] [OK] PDF successfully compiled via local TeX: {out_pdf}")
             return out_pdf
+        if runner == "local":
+            raise RuntimeError(f"ローカル latexmk ({tex_engine}) でのコンパイルに失敗しました (Exit Code {res.returncode})")
 
-    # 2. Docker Compose によるコンテナ内ビルドの試行 (latexmkrc 準拠 + .xbb 生成)
-    has_docker = shutil.which("docker") is not None
-    if has_docker:
+    # 2. Docker Compose (infra/compose.yaml) によるコンテナ内ビルドの試行 (latexmkrc 準拠 + .xbb 生成)
+    if runner != "local" and _is_docker_available():
         try:
-            ping_res = subprocess.run(
-                ["docker", "info"],
+            print(f"[build_latex] Attempting compilation via Docker Compose ({project_dir.name}) ...")
+            rel_proj = project_dir.relative_to(root).as_posix()
+            container_cmd = (
+                f"cd /workspace/{rel_proj} && "
+                "find . -type f \\( -name '*.png' -o -name '*.jpg' -o -name '*.pdf' \\) "
+                "-not -name 'main.pdf' -exec extractbb {} + 2>/dev/null || true && "
+                f"latexmk {tex_path.name}"
+            )
+            d_res = subprocess.run(
+                [*_docker_compose_base(root), "run", "--rm", "--entrypoint", "/bin/sh", "pandoc", "-c", container_cmd],
+                cwd=str(root),
                 capture_output=True,
                 text=True,
                 encoding="utf-8",
                 errors="replace",
-                timeout=10,
+                timeout=180,
             )
-            if ping_res.returncode == 0:
-                print(f"[build_latex] Attempting compilation via Docker Compose ({project_dir.name}) ...")
-                rel_proj = project_dir.relative_to(root).as_posix()
-                container_cmd = (
-                    f"cd /workspace/{rel_proj} && "
-                    "find assets -type f \\( -name '*.png' -o -name '*.jpg' -o -name '*.pdf' \\) -exec extractbb {} + 2>/dev/null || true && "
-                    f"latexmk {tex_path.name}"
+            if d_res.returncode == 0 and local_pdf.exists():
+                shutil.copy2(local_pdf, out_pdf)
+                print(f"[build_latex] [OK] PDF successfully compiled via Docker: {out_pdf}")
+                return out_pdf
+            else:
+                print(f"[build_latex] Docker compilation stdout:\n{d_res.stdout}")
+                if d_res.stderr:
+                    print(f"[build_latex] Docker compilation stderr:\n{d_res.stderr}", file=sys.stderr)
+                err_tail = (d_res.stderr or d_res.stdout or "").strip()
+                err_summary = "\n".join(err_tail.splitlines()[-25:])
+                raise RuntimeError(
+                    f"Dockerコンテナ内でのLaTeX組版コンパイルに失敗しました (Exit Code {d_res.returncode})。\n"
+                    f"【エラー詳細】\n{err_summary}\n"
+                    f"詳細は {project_dir / 'main.log'} を確認してください。"
                 )
-                d_res = subprocess.run(
-                    ["docker", "compose", "run", "--rm", "--entrypoint", "/bin/sh", "pandoc", "-c", container_cmd],
-                    cwd=str(root),
-                    capture_output=True,
-                    text=True,
-                    encoding="utf-8",
-                    errors="replace",
-                    timeout=180,
-                )
-                if d_res.returncode == 0 and local_pdf.exists():
-                    shutil.copy2(local_pdf, out_pdf)
-                    print(f"[build_latex] [OK] PDF successfully compiled via Docker: {out_pdf}")
-                    return out_pdf
-                else:
-                    print(f"[build_latex] Docker compilation stdout:\n{d_res.stdout}")
-                    if d_res.stderr:
-                        print(f"[build_latex] Docker compilation stderr:\n{d_res.stderr}", file=sys.stderr)
-                    err_tail = (d_res.stderr or d_res.stdout or "").strip()
-                    err_summary = "\n".join(err_tail.splitlines()[-25:])
-                    raise RuntimeError(
-                        f"Dockerコンテナ内でのLaTeX組版コンパイルに失敗しました (Exit Code {d_res.returncode})。\n"
-                        f"【エラー詳細】\n{err_summary}\n"
-                        f"詳細は {project_dir / 'main.log'} を確認してください。"
-                    )
         except RuntimeError:
             raise
         except Exception as e:
@@ -629,11 +744,11 @@ def compile_latex_to_pdf(tex_path: Path, workspace_root: Path | None = None, tar
         f"\n{border}\n"
         f"❌ [ERROR] LaTeX コンパイル環境 (Docker Desktop または TeX Live) が利用できません！\n"
         f"● Overleaf 用 LaTeX プロジェクト: {project_dir} は正常に生成されました。\n"
-        f"● 学会公式 (ipsj.cls) による 2段組 PDF の生成には Docker Desktop またはローカル TeX Live が必要です。\n\n"
+        f"● 学会公式スタイルによる PDF 生成には Docker Desktop またはローカル TeX Live が必要です。\n\n"
         f"【対処方法】\n"
         f"1. Docker Desktop を起動してください。\n"
         f"2. 起動後、再度以下のコマンドを実行してください：\n"
-        f"   uv run python scripts/build_latex.py --target {target}\n"
+        f"   uv run python -m cli.build --target {target}\n"
         f"{border}\n"
     )
     print(error_msg, file=sys.stderr)
@@ -642,19 +757,54 @@ def compile_latex_to_pdf(tex_path: Path, workspace_root: Path | None = None, tar
     )
 
 
-def build_pipeline(target: str = "paper", project_id: str | None = None, paper_id: str | None = None) -> dict:
+def build_pipeline(
+    target: str = "paper",
+    project_id: str | None = None,
+    paper_id: str | None = None,
+    build_format: str = "pdf",
+    runner: str = "auto",
+) -> dict:
     root = get_workspace_root()
-    tex_file = build_intermediate_latex(target, root, project_id=project_id, paper_id=paper_id)
+    from backend.engine.context.society_profile import load_society_profile
+    society_profile = load_society_profile(root, project_id=project_id, paper_id=paper_id)
+
+    tex_file = build_intermediate_latex(
+        target, root, project_id=project_id, paper_id=paper_id, runner=runner
+    )
     project_dir = tex_file.parent
     zip_file = project_dir.parent / f"{target}_overleaf.zip"
 
+    if build_format in {"tex", "overleaf"}:
+        if build_format == "overleaf":
+            package_overleaf_zip(project_dir, zip_file)
+        return {
+            "success": True,
+            "target": target,
+            "format": build_format,
+            "tex_path": str(tex_file),
+            "sections_dir": str(project_dir / "sections"),
+            "overleaf_dir": str(project_dir),
+            "overleaf_zip": str(zip_file) if build_format == "overleaf" else None,
+            "pdf_path": None,
+            "size_kb": 0.0,
+            "docker_active": False,
+            "message": f"中間 LaTeX ({tex_file.name}) の生成が完了しました。",
+        }
+
     try:
-        pdf_file = compile_latex_to_pdf(tex_file, root, target=target)
+        pdf_file = compile_latex_to_pdf(
+            tex_file,
+            root,
+            target=target,
+            tex_engine=society_profile.tex_engine,
+            runner=runner,
+        )
         package_overleaf_zip(project_dir, zip_file)
         stat = pdf_file.stat()
         return {
             "success": True,
             "target": target,
+            "format": build_format,
             "tex_path": str(tex_file),
             "sections_dir": str(project_dir / "sections"),
             "overleaf_dir": str(project_dir),
@@ -669,6 +819,7 @@ def build_pipeline(target: str = "paper", project_id: str | None = None, paper_i
         return {
             "success": False,
             "target": target,
+            "format": build_format,
             "tex_path": str(tex_file),
             "sections_dir": str(project_dir / "sections"),
             "overleaf_dir": str(project_dir),
@@ -682,20 +833,35 @@ def build_pipeline(target: str = "paper", project_id: str | None = None, paper_i
 
 
 def main():
-    parser = argparse.ArgumentParser(description="IPSJ LaTeX Migration Build Pipeline")
-    parser.add_argument("--target", default="paper", choices=["paper", "sample"], help="ビルド対象 (paper または sample)")
-    parser.add_argument("--project", default=None, help="プロジェクトID (projects/<project_id>/)")
-    parser.add_argument("--paper", default=None, help="論文ID (papers/<paper_id>/)")
+    parser = argparse.ArgumentParser(description="LaTeX / PDF Build Pipeline")
+    parser.add_argument("--project", default="course-navi", help="プロジェクトID (projects/<project_id>/)")
+    parser.add_argument("--paper", default="sig-dbs-2026", help="論文ID (papers/<paper_id>/)")
+    parser.add_argument("--source", default=None, choices=["drafts", "src"], help="ビルド元ディレクトリ (drafts または src)")
+    parser.add_argument("--target", default="paper", choices=["paper", "sample"], help="[後方互換] ビルド対象 (paper=src, sample=drafts)")
+    parser.add_argument("--format", dest="build_format", default="pdf", choices=["pdf", "tex", "overleaf", "all"], help="出力形式")
+    parser.add_argument("--runner", default="auto", choices=["auto", "local", "docker"], help="実行バックエンド")
     args = parser.parse_args()
 
-    res = build_pipeline(args.target, project_id=args.project, paper_id=args.paper)
+    resolved_target = args.target
+    if args.source is not None:
+        resolved_target = "sample" if args.source == "drafts" else "paper"
+
+    res = build_pipeline(
+        resolved_target,
+        project_id=args.project,
+        paper_id=args.paper,
+        build_format=args.build_format,
+        runner=args.runner,
+    )
     if res["success"]:
         print("=" * 60)
-        print(f"  LaTeX Migration Pipeline: {args.target.upper()} BUILD SUCCESS")
+        print(f"  LaTeX Build Pipeline: {resolved_target.upper()} ({args.build_format.upper()}) SUCCESS")
         print("=" * 60)
         print(f"● Overleaf 構成 : {res['overleaf_dir']} (main.tex + sections/)")
-        print(f"● Overleaf ZIP  : {res['overleaf_zip']}")
-        print(f"● 成果物 PDF    : {res['pdf_path']} ({res['size_kb']} KB)")
+        if res.get("overleaf_zip"):
+            print(f"● Overleaf ZIP  : {res['overleaf_zip']}")
+        if res.get("pdf_path"):
+            print(f"● 成果物 PDF    : {res['pdf_path']} ({res['size_kb']} KB)")
         print("=" * 60)
         sys.exit(0)
     else:

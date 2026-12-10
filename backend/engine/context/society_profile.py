@@ -27,6 +27,9 @@ class SocietyProfile:
     template_latex: str = "templates/ipsj_template.latex"
     assets_dir: str = "templates/ipsj"
     bib_style: str = "ipsjsort"
+    tex_engine: str = "platex"
+    bib_engine: str = "pbibtex"
+    postprocess_mode: str = "ipsj_twocolumn"
     chars_per_line: float = 26.0 * 0.88
     lines_per_page: float = 94.0
     max_pages: int = 6
@@ -119,7 +122,7 @@ def load_society_profile(
     yaml_path = repo_root / "templates" / "societies" / resolved_id / "society.yaml"
     data = _load_yaml_dict(yaml_path)
     if data:
-        for str_field in ("display_name", "template_latex", "assets_dir", "bib_style"):
+        for str_field in ("display_name", "template_latex", "assets_dir", "bib_style", "tex_engine", "bib_engine", "postprocess_mode"):
             if isinstance(data.get(str_field), str) and data[str_field].strip():
                 setattr(profile, str_field, data[str_field].strip())
         geom = data.get("geometry", {}) if isinstance(data.get("geometry"), dict) else data

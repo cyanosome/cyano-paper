@@ -65,10 +65,11 @@ def render_mermaid_to_png(
     output_png: Path,
     workspace_root: Path,
     scale: int = 2,
+    temp_dir: Optional[Path] = None,
 ) -> bool:
     """Mermaid コードを PNG 画像としてレンダリングする（ローカル mmdc 優先、次いで Docker mermaid）"""
     output_png.parent.mkdir(parents=True, exist_ok=True)
-    tmp_dir = workspace_root / "dist" / ".mermaid_tmp"
+    tmp_dir = temp_dir or (output_png.parent / ".mermaid_tmp")
     tmp_dir.mkdir(parents=True, exist_ok=True)
 
     code_hash = compute_mermaid_hash(code)
@@ -171,6 +172,7 @@ def transform_markdown_content(
     content: str,
     workspace_root: Path,
     cache_dir: Optional[Path] = None,
+    temp_dir: Optional[Path] = None,
 ) -> Tuple[str, int]:
     """Markdown テキスト内の Mermaid ブロックをキャッシュ済み PNG 参照へ置換する
 
@@ -196,7 +198,7 @@ def transform_markdown_content(
         if png_path.exists() and png_path.stat().st_size > 0:
             ok = True
         else:
-            ok = render_mermaid_to_png(code, png_path, workspace_root=workspace_root)
+            ok = render_mermaid_to_png(code, png_path, workspace_root=workspace_root, temp_dir=temp_dir)
 
         if not ok:
             # Fail-Safe: レンダリング不可時は元のコードブロックを維持
@@ -253,6 +255,7 @@ def preprocess_markdown_files(
             text,
             workspace_root=workspace_root,
             cache_dir=cache_dir,
+            temp_dir=resolved_temp / ".mermaid_tmp",
         )
         dest_path = resolved_temp / orig_path.name
         dest_path.write_text(transformed, encoding="utf-8")

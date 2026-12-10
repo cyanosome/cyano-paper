@@ -4,6 +4,9 @@ display_name: "情報処理学会 研究報告 (IPSJ SIG Technical Report)"
 template_latex: "templates/ipsj_template.latex"
 assets_dir: "templates/ipsj"
 bib_style: "ipsjsort"
+tex_engine: "platex"
+bib_engine: "pbibtex"
+postprocess_mode: "ipsj_twocolumn"
 
 geometry:
   chars_per_line: 22.88   # 26字 * 0.88 (段落末尾空き率考慮)

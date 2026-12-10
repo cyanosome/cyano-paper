@@ -20,7 +20,7 @@ from backend.mcp_hub.tools.base import BaseTool
 
 
 class PandocTool(BaseTool):
-    """学術組版 (LaTeX / PDF / Word) 生成物の検査、ビルドトリガー、およびページ数バジェット算定ツール"""
+    """学術組版 (LaTeX / PDF) 生成物の検査、ビルドトリガー、およびページ数バジェット算定ツール"""
 
     def __init__(self, workspace_root: Path | None = None) -> None:
         self.workspace_root = workspace_root or Path.cwd()
@@ -35,10 +35,29 @@ class PandocTool(BaseTool):
             self.dist_dir = self.workspace_root / "dist"
             self.config_path = self.workspace_root / "config" / "target_conf.yaml"
 
-    def _get_writing_phase(self) -> str:
-        if self.config_path.exists():
+    def _resolve_paper_paths(
+        self,
+        project_id: Optional[str] = None,
+        paper_id: Optional[str] = None,
+        target_dir: Optional[str] = None,
+    ) -> tuple[Path, Path, Optional[Path]]:
+        """(dist_dir, config_path, src_dir) を解決する。"""
+        if project_id and paper_id:
+            from backend.engine.context.project_context import resolve_paper_context
+            ctx = resolve_paper_context(
+                repo_root=self.workspace_root,
+                project_id=project_id,
+                paper_id=paper_id,
+                target_dir=target_dir,
+            )
+            return ctx.dist_dir, ctx.config_path, ctx.src_dir
+        return self.dist_dir, self.config_path, None
+
+    def _get_writing_phase(self, config_path: Optional[Path] = None) -> str:
+        cfg = config_path or self.config_path
+        if cfg.exists():
             try:
-                with open(self.config_path, encoding="utf-8") as f:
+                with open(cfg, encoding="utf-8") as f:
                     data = yaml.safe_load(f)
                 if data and isinstance(data, dict):
                     return data.get("format_constraints", {}).get("writing_phase", "ideation").lower().strip()
@@ -46,18 +65,19 @@ class PandocTool(BaseTool):
                 pass
         return "ideation"
 
-    def _set_writing_phase(self, phase: str) -> bool:
+    def _set_writing_phase(self, phase: str, config_path: Optional[Path] = None) -> bool:
         phase = phase.lower().strip()
         if phase not in ["ideation", "strict"]:
             raise ValueError(f"無効なフェーズ名です: {phase} (ideation または strict を指定してください)")
-        if self.config_path.exists():
+        cfg = config_path or self.config_path
+        if cfg.exists():
             try:
-                with open(self.config_path, encoding="utf-8") as f:
+                with open(cfg, encoding="utf-8") as f:
                     data = yaml.safe_load(f) or {}
                 if "format_constraints" not in data or not isinstance(data["format_constraints"], dict):
                     data["format_constraints"] = {}
                 data["format_constraints"]["writing_phase"] = phase
-                with open(self.config_path, "w", encoding="utf-8") as f:
+                with open(cfg, "w", encoding="utf-8") as f:
                     yaml.safe_dump(data, f, allow_unicode=True, sort_keys=False)
                 return True
             except Exception:
@@ -80,19 +100,25 @@ class PandocTool(BaseTool):
         @server.tool(
             name="pandoc_inspect_draft",
             description=(
-                "最新の組版生成物 (.pdf / .tex / .docx) の状態 (存在有無、ファイルサイズ、最終更新時刻) を検査する。"
+                "最新の組版生成物 (.pdf / .tex) の状態 (存在有無、ファイルサイズ、最終更新時刻) を検査する。"
                 "target 引数には 'sample' (サンプル原稿) または 'paper' (本番原稿) を指定する。"
             ),
         )
-        def inspect_draft(target: str = "sample", format: str = "pdf") -> Dict[str, Any]:
+        def inspect_draft(
+            target: str = "sample",
+            format: str = "pdf",
+            project_id: Optional[str] = None,
+            paper_id: Optional[str] = None,
+        ) -> Dict[str, Any]:
+            dist_dir, _, _ = self._resolve_paper_paths(project_id, paper_id)
             base_name = "sample_draft" if target == "sample" else "paper_draft"
-            docx_file = self.dist_dir / f"{base_name}.docx"
-            pdf_file = self.dist_dir / f"{base_name}.pdf"
-            tex_file = self.dist_dir / f"{base_name}.tex"
+            pdf_file = dist_dir / f"{base_name}.pdf"
+            overleaf_tex = dist_dir / f"overleaf_{target}" / "main.tex"
+            legacy_tex = dist_dir / f"{base_name}.tex"
+            tex_file = overleaf_tex if overleaf_tex.exists() else legacy_tex
 
-            # 後方互換性のため filename は docx_file.name を返しつつ、pdf/tex の状態も完全レポート
-            stat_target = pdf_file if (format == "pdf" and pdf_file.exists()) else docx_file
-            exists = stat_target.exists() or docx_file.exists() or pdf_file.exists()
+            stat_target = tex_file if (format == "tex" and tex_file.exists()) else pdf_file
+            exists = pdf_file.exists() or tex_file.exists()
 
             size_kb = 0.0
             mtime = ""
@@ -100,16 +126,16 @@ class PandocTool(BaseTool):
                 st = stat_target.stat()
                 size_kb = round(st.st_size / 1024, 2)
                 mtime = datetime.fromtimestamp(st.st_mtime, timezone.utc).isoformat()
-            elif docx_file.exists():
-                st = docx_file.stat()
+            elif tex_file.exists():
+                st = tex_file.stat()
                 size_kb = round(st.st_size / 1024, 2)
                 mtime = datetime.fromtimestamp(st.st_mtime, timezone.utc).isoformat()
 
             return {
                 "exists": exists,
                 "target": target,
-                "filename": docx_file.name,
-                "file_path": str(docx_file),
+                "filename": stat_target.name,
+                "file_path": str(stat_target),
                 "size_kb": size_kb,
                 "last_modified": mtime,
                 "artifacts": {
@@ -123,15 +149,10 @@ class PandocTool(BaseTool):
                         "path": str(tex_file),
                         "size_kb": round(tex_file.stat().st_size / 1024, 2) if tex_file.exists() else 0.0,
                     },
-                    "docx": {
-                        "exists": docx_file.exists(),
-                        "path": str(docx_file),
-                        "size_kb": round(docx_file.stat().st_size / 1024, 2) if docx_file.exists() else 0.0,
-                    },
                 },
                 "message": (
                     f"最新成果物を確認しました: PDF={'あり' if pdf_file.exists() else 'なし'}, "
-                    f"TeX={'あり' if tex_file.exists() else 'なし'}, Docx={'あり' if docx_file.exists() else 'なし'}"
+                    f"TeX={'あり' if tex_file.exists() else 'なし'}"
                 ),
             }
 
@@ -143,9 +164,15 @@ class PandocTool(BaseTool):
                 "phase 引数に 'ideation' (アイデア発散フェーズ) または 'strict' (厳格バジェットフェーズ) を指定可能。"
             ),
         )
-        def check_page_budget(target_dir: str = "sample_src", phase: Optional[str] = None) -> Dict[str, Any]:
-            current_phase = (phase or self._get_writing_phase()).lower().strip()
-            src_path = self.workspace_root / target_dir
+        def check_page_budget(
+            target_dir: str = "sample_src",
+            phase: Optional[str] = None,
+            project_id: Optional[str] = None,
+            paper_id: Optional[str] = None,
+        ) -> Dict[str, Any]:
+            _, cfg_path, resolved_src = self._resolve_paper_paths(project_id, paper_id, target_dir=target_dir)
+            current_phase = (phase or self._get_writing_phase(cfg_path)).lower().strip()
+            src_path = resolved_src if resolved_src is not None else (self.workspace_root / target_dir)
             if not src_path.exists() and target_dir in {"sample_src", "src"}:
                 sub = "drafts" if target_dir == "sample_src" else "src"
                 alt = self.workspace_root / "projects" / "course-navi" / "papers" / "sig-dbs-2026" / sub
@@ -290,8 +317,9 @@ class PandocTool(BaseTool):
             name="pandoc_get_writing_phase",
             description="現在の論文執筆フェーズ ('ideation' または 'strict') を取得する。",
         )
-        def get_writing_phase() -> Dict[str, Any]:
-            phase = self._get_writing_phase()
+        def get_writing_phase(project_id: Optional[str] = None, paper_id: Optional[str] = None) -> Dict[str, Any]:
+            _, cfg_path, _ = self._resolve_paper_paths(project_id, paper_id)
+            phase = self._get_writing_phase(cfg_path)
             return {
                 "success": True,
                 "phase": phase,
@@ -307,10 +335,15 @@ class PandocTool(BaseTool):
             name="pandoc_set_writing_phase",
             description="論文執筆フェーズを切り替える (phase: 'ideation' または 'strict')。",
         )
-        def set_writing_phase(phase: str) -> Dict[str, Any]:
+        def set_writing_phase(
+            phase: str,
+            project_id: Optional[str] = None,
+            paper_id: Optional[str] = None,
+        ) -> Dict[str, Any]:
             try:
-                ok = self._set_writing_phase(phase)
-                current = self._get_writing_phase()
+                _, cfg_path, _ = self._resolve_paper_paths(project_id, paper_id)
+                ok = self._set_writing_phase(phase, cfg_path)
+                current = self._get_writing_phase(cfg_path)
                 return {
                     "success": ok,
                     "phase": current,
@@ -329,10 +362,14 @@ class PandocTool(BaseTool):
                 "target 引数に 'sample' (サンプル原稿) または 'paper' (本番原稿) を指定する。"
             ),
         )
-        def build_draft(target: str = "sample") -> Dict[str, Any]:
+        def build_draft(
+            target: str = "sample",
+            project_id: Optional[str] = None,
+            paper_id: Optional[str] = None,
+        ) -> Dict[str, Any]:
             try:
                 from backend.engine.build.build_latex import build_pipeline
-                build_res = build_pipeline(target=target)
+                build_res = build_pipeline(target=target, project_id=project_id, paper_id=paper_id)
                 if build_res.get("success"):
                     return {
                         "success": True,

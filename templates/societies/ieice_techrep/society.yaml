@@ -5,6 +5,9 @@ display_name: "電子情報通信学会 技術研究報告 (IEICE Technical Repo
 template_latex: "templates/ipsj_template.latex"
 assets_dir: "templates/ipsj"
 bib_style: "ipsjunsrt"
+tex_engine: "platex"
+bib_engine: "pbibtex"
+postprocess_mode: "ipsj_twocolumn"
 
 geometry:
   chars_per_line: 22.0    # 25字 * 0.88
