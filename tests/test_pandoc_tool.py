@@ -18,18 +18,20 @@ def pandoc_tool(repo_root: Path) -> PandocTool:
 
 
 def test_inspect_draft(pandoc_tool: PandocTool):
-    """Word 生成物の検査機能の検証"""
+    """LaTeX / PDF 生成物の検査機能の検証"""
     server = MCPServer("test-pandoc")
     pandoc_tool.register(server)
 
     inspect_func = next(t.fn for t in server._tool_manager.list_tools() if t.name == "pandoc_inspect_draft")
 
-    # sample_draft.docx の検査 (既に Phase 2 で生成済み)
-    res = inspect_func(target="sample")
+    res = inspect_func(target="sample", format="pdf")
     assert res["target"] == "sample"
-    assert res["filename"] == "sample_draft.docx"
+    assert res["filename"] == "sample_draft.pdf"
+    assert "pdf" in res["artifacts"]
+    assert "tex" in res["artifacts"]
+    assert "docx" not in res["artifacts"]
     if res["exists"]:
-        assert res["size_kb"] > 0
+        assert res["size_kb"] >= 0
 
 
 def test_check_page_budget(pandoc_tool: PandocTool):

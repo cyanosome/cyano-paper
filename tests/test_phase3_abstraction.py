@@ -136,6 +136,35 @@ def test_build_latex_uses_society_profile_bib_style(tmp_path: Path):
         )
         tex_content = main_tex.read_text(encoding="utf-8")
         assert r"\bibliographystyle{ipsjunsrt}" in tex_content
-    except FileNotFoundError as e:
+    except (FileNotFoundError, RuntimeError) as e:
         # pandoc 未導入環境の場合はここをスキップ
         assert "pandoc" in str(e).lower()
+
+
+def test_docker_compose_base_prefers_infra_compose(tmp_path: Path):
+    """_docker_compose_base が infra/compose.yaml 存在時に -f infra/compose.yaml を返すこと"""
+    from backend.engine.build.build_latex import _docker_compose_base
+
+    ws = tmp_path / "ws"
+    (ws / "infra").mkdir(parents=True)
+    (ws / "infra" / "compose.yaml").write_text("services: {}\n", encoding="utf-8")
+
+    cmd = _docker_compose_base(ws)
+    assert cmd == ["docker", "compose", "-f", str(ws / "infra" / "compose.yaml")]
+
+
+def test_society_profile_engine_fields_and_postprocess_mode():
+    """SocietyProfile が tex_engine / bib_engine / postprocess_mode を保持し、postprocess_latex_content が分岐できること"""
+    from backend.engine.build.build_latex import postprocess_latex_content
+
+    real_repo = Path(__file__).resolve().parent.parent
+    ipsj = load_society_profile(real_repo, society_id="ipsj_techrep")
+    assert ipsj.tex_engine == "platex"
+    assert ipsj.bib_engine == "pbibtex"
+    assert ipsj.postprocess_mode == "ipsj_twocolumn"
+
+    sample_tex = r"\begin{figure}\includegraphics{assets/a.png}\caption{cap}\end{figure}"
+    out_twocol = postprocess_latex_content(sample_tex, mode="ipsj_twocolumn")
+    assert r"\begin{figure}[tb]" in out_twocol
+    out_none = postprocess_latex_content(sample_tex, mode="none")
+    assert r"\begin{figure}[tb]" not in out_none
