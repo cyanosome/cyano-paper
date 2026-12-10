@@ -1,13 +1,13 @@
-# ビルド成果物（Wordドラフト等）
+# 繝薙Ν繝画�譫懃黄��ord繝峨Λ繝輔ヨ遲会ｼ�
 dist/
 *.docx
 !templates/*.docx
 
-# Obsidian 内部キャッシュ・ワークスペース
+# Obsidian 蜀�Κ繧ｭ繝｣繝�す繝･繝ｻ繝ｯ繝ｼ繧ｯ繧ｹ繝壹�繧ｹ
 .obsidian/workspace*
 .obsidian/cache/
 
-# OS生成ファイル・Word一時ファイル
+# OS逕滓�繝輔ぃ繧､繝ｫ繝ｻWord荳譎ゅヵ繧｡繧､繝ｫ
 Thumbs.db
 Desktop.ini
 ~$*.docx
@@ -15,14 +15,18 @@ Desktop.ini
 *.tmp
 *.log
 
-# Python & uv キャッシュ
+# Python & uv 繧ｭ繝｣繝�す繝･
 __pycache__/
 *.py[cod]
 .venv/
 .pytest_cache/
 
-# 外部リポジトリ参照 (Milestone 6.2.1: ジャンクションマウント)
+# 螟夜Κ繝ｪ繝昴ず繝医Μ蜿ら� (Milestone 6.2.1: 繧ｸ繝｣繝ｳ繧ｯ繧ｷ繝ｧ繝ｳ繝槭え繝ｳ繝�)
 external/
 
-# ��Ɨp�ꎞ�X�N���v�g
+# 作業用一時スクリプト
 scratch/
+
+# ローカル実行時 DB / ビルドキャッシュ
+.local_review.db
+*.tsbuildinfo

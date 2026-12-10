@@ -1,0 +1,58 @@
+services:
+  backend:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+      target: production
+    networks:
+      - rcn-edge-net
+      - internal-db-net
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      WORKSPACE_ROOT: /app
+      ENVIRONMENT: ${ENVIRONMENT:-production}
+      DOMAIN: ${DOMAIN:-app.localhost}
+      TZ: ${TZ:-Asia/Tokyo}
+      POSTGRES_HOST: ${POSTGRES_HOST:-postgres}
+      POSTGRES_PORT: ${POSTGRES_PORT:-5432}
+      POSTGRES_DB: ${POSTGRES_DB:-app_db}
+      POSTGRES_APP_USER: ${POSTGRES_APP_USER:-app_user}
+      POSTGRES_APP_PASSWORD: ${POSTGRES_APP_PASSWORD:-}
+      REVIEW_ACCESS_TOKEN: ${REVIEW_ACCESS_TOKEN:-}
+    volumes:
+      - ./projects:/app/projects
+      - ./templates:/app/templates:ro
+      - ./.agents:/app/.agents:ro
+    command: ["fastapi", "run", "backend/api/main.py", "--host", "0.0.0.0", "--port", "8000", "--proxy-headers"]
+    labels:
+      - "traefik.enable=true"
+      - "traefik.docker.network=rcn-edge-net"
+      - "traefik.http.routers.backend.rule=Host(`${DOMAIN:-app.localhost}`) && PathPrefix(`/api`)"
+      - "traefik.http.routers.backend.entrypoints=web"
+      - "traefik.http.routers.backend.middlewares=backend-stripprefix"
+      - "traefik.http.middlewares.backend-stripprefix.stripprefix.prefixes=/api"
+      - "traefik.http.services.backend.loadbalancer.server.port=8000"
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+      target: production
+    networks:
+      - rcn-edge-net
+    labels:
+      - "traefik.enable=true"
+      - "traefik.docker.network=rcn-edge-net"
+      - "traefik.http.routers.frontend.rule=Host(`${DOMAIN:-app.localhost}`)"
+      - "traefik.http.routers.frontend.entrypoints=web"
+      - "traefik.http.services.frontend.loadbalancer.server.port=8080"
+
+networks:
+  rcn-edge-net:
+    name: rcn-edge-net
+    external: true
+  internal-db-net:
+    name: internal-db-net
+    external: true
