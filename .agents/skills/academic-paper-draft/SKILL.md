@@ -52,3 +52,7 @@ description: >-
 2. 修正対象箇所を `preview_patch` で検証し、`match_count == 1`（一意一致）であることを確認する。
 3. RBAC ガードレールの下で `apply_patch` を実行し、担当章（`sample_src/0[1-6]_*.md`）にのみパッチを適用する。
 4. `src/` および `bib/verified_references.bib` への書き込みは永久に拒絶されるため、絶対に指定しないこと。
+
+### `outline/` → `manuscript/` 2層構成への対応
+- 対象論文に `outline/` ディレクトリが存在する場合（`context_mode: outline_only`）は、`academic-paper-outline` スキルの手順に従い、**`shared/context/` や `shared/experiments.db`（`metrics_*` ツール）を参照せず**、`outline/` の箇条書き項目（`[P0]` / `[P1]` / `[P2]`）と `assets/` のみを根拠として `manuscript/` へ執筆・再構成する。
+- 執筆後に `python -m cli.outline sync` で記載状況と省略項目を同期・可視化すること。

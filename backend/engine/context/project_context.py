@@ -76,10 +76,12 @@ class PaperContext:
     anchor_path: Path
     bib_path: Path
     verified_bib_path: Path
-    survey_notes_dir: Path
-    experiments_db_path: Path
+    survey_notes_dir: Optional[Path]
+    experiments_db_path: Optional[Path]
     dist_dir: Path
     assets_dir: Path
+    outline_dir: Optional[Path] = None
+    context_mode: str = "shared"
     writing_phase: str = "ideation"
     citation_mode: str = "llm_assisted"
     max_pages: int = 6
@@ -100,10 +102,12 @@ class PaperContext:
             "anchor_path": str(self.anchor_path),
             "bib_path": str(self.bib_path),
             "verified_bib_path": str(self.verified_bib_path),
-            "survey_notes_dir": str(self.survey_notes_dir),
-            "experiments_db_path": str(self.experiments_db_path),
+            "survey_notes_dir": str(self.survey_notes_dir) if self.survey_notes_dir else None,
+            "experiments_db_path": str(self.experiments_db_path) if self.experiments_db_path else None,
             "dist_dir": str(self.dist_dir),
             "assets_dir": str(self.assets_dir),
+            "outline_dir": str(self.outline_dir) if self.outline_dir else None,
+            "context_mode": self.context_mode,
             "writing_phase": self.writing_phase,
             "citation_mode": self.citation_mode,
             "max_pages": self.max_pages,
@@ -223,18 +227,40 @@ def resolve_paper_context(
             cand_src = paper_dir / target_dir
             src_dir = cand_src if cand_src.exists() else (repo_root / target_dir)
         else:
-            src_dir = (paper_dir / "drafts") if (paper_dir / "drafts").exists() else (paper_dir / "src")
+            cfg_source = paper_cfg.get("source_dir")
+            if isinstance(cfg_source, str) and cfg_source.strip() and (paper_dir / cfg_source.strip()).exists():
+                src_dir = paper_dir / cfg_source.strip()
+            elif (paper_dir / "manuscript").exists():
+                src_dir = paper_dir / "manuscript"
+            elif (paper_dir / "drafts").exists():
+                src_dir = paper_dir / "drafts"
+            else:
+                src_dir = paper_dir / "src"
+
+        outline_dir = paper_dir / "outline"
 
         anchor_path = (paper_dir / anchor_file) if anchor_file else (paper_dir / "anchor.json")
         if not anchor_path.exists() and (paper_dir / "context" / "anchor.json").exists():
             anchor_path = paper_dir / "context" / "anchor.json"
 
-        shared_cfg = project_cfg.get("shared", {}) if isinstance(project_cfg.get("shared"), dict) else {}
-        notes_rel = shared_cfg.get("survey_notes_dir", "shared/survey_notes")
-        survey_notes_dir = project_dir / notes_rel
+        raw_ctx_mode = paper_cfg.get("context_mode")
+        if isinstance(raw_ctx_mode, str) and raw_ctx_mode.strip() in {"outline_only", "shared"}:
+            context_mode = raw_ctx_mode.strip()
+        else:
+            context_mode = "outline_only" if outline_dir.exists() else "shared"
 
-        db_rel = shared_cfg.get("experiments_db", "shared/experiments.db")
-        experiments_db_path = (paper_dir / "experiments.db") if (paper_dir / "experiments.db").exists() else (project_dir / db_rel)
+        shared_cfg = project_cfg.get("shared", {}) if isinstance(project_cfg.get("shared"), dict) else {}
+        if context_mode == "outline_only":
+            local_notes = paper_dir / "survey_notes"
+            survey_notes_dir = local_notes if local_notes.exists() else None
+            local_db = paper_dir / "experiments.db"
+            experiments_db_path = local_db if local_db.exists() else None
+        else:
+            notes_rel = shared_cfg.get("survey_notes_dir", "shared/survey_notes")
+            survey_notes_dir = project_dir / notes_rel
+
+            db_rel = shared_cfg.get("experiments_db", "shared/experiments.db")
+            experiments_db_path = (paper_dir / "experiments.db") if (paper_dir / "experiments.db").exists() else (project_dir / db_rel)
 
         paper_bib_dir = paper_dir / "bib"
         shared_bib_dir = shared_dir / "bib"
@@ -274,6 +300,8 @@ def resolve_paper_context(
         default_llm_bib = repo_root / "bib" / "references.bib"
         dist_dir = repo_root / "dist"
         assets_dir = repo_root / "assets"
+        outline_dir = repo_root / "outline"
+        context_mode = "shared"
 
     fc = paper_cfg.get("format_constraints", {}) if isinstance(paper_cfg.get("format_constraints"), dict) else {}
     resolved_phase = str(phase or fc.get("writing_phase") or "ideation").lower().strip()
@@ -315,6 +343,8 @@ def resolve_paper_context(
         experiments_db_path=experiments_db_path,
         dist_dir=dist_dir,
         assets_dir=assets_dir,
+        outline_dir=outline_dir,
+        context_mode=context_mode,
         writing_phase=resolved_phase,
         citation_mode=resolved_citation_mode,
         max_pages=max_pages,
