@@ -24,7 +24,7 @@ class PandocTool(BaseTool):
 
     def __init__(self, workspace_root: Path | None = None) -> None:
         self.workspace_root = workspace_root or Path.cwd()
-        default_paper = self.workspace_root / "projects" / "course-navi" / "papers" / "sig-dbs-2026"
+        default_paper = self.workspace_root / "projects" / "course-navi-syllabus" / "papers" / "sig-dbs-2026"
         if (self.workspace_root / "config" / "target_conf.yaml").exists():
             self.dist_dir = self.workspace_root / "dist"
             self.config_path = self.workspace_root / "config" / "target_conf.yaml"
@@ -175,7 +175,7 @@ class PandocTool(BaseTool):
             src_path = resolved_src if resolved_src is not None else (self.workspace_root / target_dir)
             if not src_path.exists() and target_dir in {"sample_src", "src"}:
                 sub = "drafts" if target_dir == "sample_src" else "src"
-                alt = self.workspace_root / "projects" / "course-navi" / "papers" / "sig-dbs-2026" / sub
+                alt = self.workspace_root / "projects" / "course-navi-syllabus" / "papers" / "sig-dbs-2026" / sub
                 if alt.exists():
                     src_path = alt
             if not src_path.exists():

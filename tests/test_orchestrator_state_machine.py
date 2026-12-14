@@ -34,7 +34,7 @@ def temp_orchestrator_env(tmp_path: Path) -> Path:
 
     # スキーマおよびアンカーのコピー
     real_schema = repo_root / "templates" / "schemas" / "anchor.schema.json"
-    real_anchor = repo_root / "projects" / "course-navi" / "papers" / "sig-dbs-2026" / "anchor.sample.json"
+    real_anchor = repo_root / "projects" / "course-navi-syllabus" / "papers" / "sig-dbs-2026" / "anchor.sample.json"
     if real_schema.exists():
         (schema_dir / "anchor.schema.json").write_text(real_schema.read_text(encoding="utf-8"), encoding="utf-8")
     anchor_data = {}
@@ -58,7 +58,7 @@ def temp_orchestrator_env(tmp_path: Path) -> Path:
     )
 
     # 実験DB
-    real_db = repo_root / "projects" / "course-navi" / "shared" / "experiments.db"
+    real_db = repo_root / "projects" / "course-navi-syllabus" / "shared" / "experiments.db"
     if real_db.exists():
         shutil.copy(real_db, data_dir / "experiments.db")
 

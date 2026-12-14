@@ -21,7 +21,7 @@ def _copy_real_schema(ws: Path) -> None:
 
 def _minimal_anchor(title: str) -> dict:
     real_repo = Path(__file__).resolve().parent.parent
-    sample_anchor = real_repo / "projects" / "course-navi" / "papers" / "sig-dbs-2026" / "anchor.sample.json"
+    sample_anchor = real_repo / "projects" / "course-navi-syllabus" / "papers" / "sig-dbs-2026" / "anchor.sample.json"
     data = json.loads(sample_anchor.read_text(encoding="utf-8"))
     data["paper_metadata"]["title_ja"] = title
     return data

@@ -186,7 +186,7 @@ def test_fail_fast_on_missing_config_or_db_or_tables(tmp_path: Path, repo_root: 
     ws_no_key = tmp_path / "ws_no_key"
     (ws_no_key / "config").mkdir(parents=True)
     (ws_no_key / "data").mkdir(parents=True)
-    shutil.copy(repo_root / "projects" / "course-navi" / "shared" / "experiments.db", ws_no_key / "data" / "experiments.db")
+    shutil.copy(repo_root / "projects" / "course-navi-syllabus" / "shared" / "experiments.db", ws_no_key / "data" / "experiments.db")
     (ws_no_key / "config" / "target_conf.yaml").write_text("target:\n  society: IPSJ\n", encoding="utf-8")
     res_no_key = _get_tools(MetricsTool(workspace_root=ws_no_key))["metrics_get_experiment_summary"]()
     assert res_no_key["found"] is False

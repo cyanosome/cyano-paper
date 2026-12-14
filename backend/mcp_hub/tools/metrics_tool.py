@@ -71,13 +71,13 @@ class MetricsTool(BaseTool):
         elif (self.workspace_root / "config" / "target_conf.yaml").exists():
             self.config_path = self.workspace_root / "config" / "target_conf.yaml"
         else:
-            default_cfg = self.workspace_root / "projects" / "course-navi" / "papers" / "sig-dbs-2026" / "paper.yaml"
+            default_cfg = self.workspace_root / "projects" / "course-navi-syllabus" / "papers" / "sig-dbs-2026" / "paper.yaml"
             self.config_path = default_cfg if default_cfg.exists() else (self.workspace_root / "config" / "target_conf.yaml")
 
         if (self.workspace_root / "data" / "experiments.db").exists():
             self.db_path = self.workspace_root / "data" / "experiments.db"
         else:
-            default_db = self.workspace_root / "projects" / "course-navi" / "shared" / "experiments.db"
+            default_db = self.workspace_root / "projects" / "course-navi-syllabus" / "shared" / "experiments.db"
             self.db_path = default_db if default_db.exists() else (self.workspace_root / "data" / "experiments.db")
         self.schema: EvaluationSchema = load_evaluation_schema(
             self.workspace_root, project_id=project_id, paper_id=paper_id

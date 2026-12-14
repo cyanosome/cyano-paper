@@ -35,7 +35,7 @@ def _setup_sample_workspace(ws: Path) -> None:
         encoding="utf-8",
     )
     sample_anc = json.loads(
-        (real_repo / "projects" / "course-navi" / "papers" / "sig-dbs-2026" / "anchor.sample.json").read_text(encoding="utf-8")
+        (real_repo / "projects" / "course-navi-syllabus" / "papers" / "sig-dbs-2026" / "anchor.sample.json").read_text(encoding="utf-8")
     )
     sample_anc["paper_metadata"]["title_ja"] = "デモ論文タイトル"
     (paper / "anchor.json").write_text(json.dumps(sample_anc, ensure_ascii=False), encoding="utf-8")
