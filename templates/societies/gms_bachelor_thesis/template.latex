@@ -1,0 +1,167 @@
+﻿%% templates/ipsj_template.latex
+%% 情報処理学会(IPSJ) 研究報告用 Pandoc LaTeX テンプレート
+%% 準拠: ipsj.cls (v4.1), ipsjtech.sty, tech-jsample.tex
+
+\documentclass[submit,techrep,onecolumn$if(english_author)$$else$,noauthor$endif$]{ipsj}
+
+\usepackage[dvipdfmx]{graphicx}
+\usepackage{latexsym}
+\usepackage{amsmath,amssymb}
+\usepackage{bm}
+\usepackage{array}
+
+%% 画像はみ出し・1ページ3枚収容フェイルセーフマクロ
+\makeatletter
+\def\maxwidth{\ifdim\Gin@nat@width>0.70\linewidth 0.70\linewidth\else\Gin@nat@width\fi}
+\def\maxheight{\ifdim\Gin@nat@height>0.23\textheight 0.23\textheight\else\Gin@nat@height\fi}
+\makeatother
+\setkeys{Gin}{width=\maxwidth,height=\maxheight,keepaspectratio}
+
+%% Pandoc 標準マクロの互換性確保
+\providecommand{\tightlist}{%
+  \setlength{\itemsep}{0pt}\setlength{\parskip}{0pt}}
+\providecommand{\pandocbounded}[1]{#1}
+\providecommand{\phantomsection}{}
+\providecommand{\newblock}{}
+\providecommand{\doi}[1]{\url{https://doi.org/#1}}
+\providecommand{\citep}{\cite}
+\providecommand{\citet}{\cite}
+
+$if(highlighting-macros)$
+$highlighting-macros$
+$endif$
+
+%% 表組用互換設定
+$if(tables)$
+\usepackage{longtable,booktabs,array,calc}
+$endif$
+
+%% フロート配置パラメータの適正化（1ページに複数図を収容しやすく調整）
+\setcounter{topnumber}{4}
+\setcounter{bottomnumber}{4}
+\setcounter{totalnumber}{6}
+\renewcommand{\topfraction}{0.9}
+\renewcommand{\bottomfraction}{0.8}
+\renewcommand{\textfraction}{0.07}
+\renewcommand{\floatpagefraction}{0.85}
+\setlength{\textfloatsep}{5pt plus 1pt minus 1pt}
+\setlength{\floatsep}{4pt plus 1pt minus 1pt}
+\setlength{\intextsep}{4pt plus 1pt minus 1pt}
+\setlength{\dbltextfloatsep}{5pt plus 1pt minus 1pt}
+\setlength{\dblfloatsep}{4pt plus 1pt minus 1pt}
+
+%% URL 表示設定
+\usepackage{url}
+
+$if(copyright_year)$
+%% コピーライト年号設定
+\setcounter{year}{$copyright_year$}
+$endif$
+
+%% 目次設定（ipsj.cls 互換の目次コマンド定義・章節項レベルまで表示）
+\providecommand{\contentsname}{目次}
+\setcounter{tocdepth}{3}
+\makeatletter
+\providecommand{\@pnumwidth}{1.55em}
+\providecommand{\@tocrmarg}{2.55em}
+\providecommand{\@dotsep}{4.5}
+\providecommand{\tableofcontents}{%
+  \section*{\contentsname}%
+  \@starttoc{toc}%
+}
+\providecommand{\l@section}[2]{\@dottedtocline{1}{0em}{1.8em}{\bfseries #1}{\bfseries #2}}
+\providecommand{\l@subsection}{\@dottedtocline{2}{1.5em}{2.3em}}
+\providecommand{\l@subsubsection}{\@dottedtocline{3}{3.8em}{3.2em}}
+\providecommand{\l@paragraph}{\@dottedtocline{4}{6.2em}{3.8em}}
+\makeatother
+
+\begin{document}
+
+%% ==========================================
+%% 1. 表紙（独立した1ページ目）
+%% ==========================================
+\thispagestyle{empty}
+\begin{center}
+\vspace*{1.5cm}
+
+$if(university)$
+{\Large $university$ \par}
+\vspace{0.5cm}
+$endif$
+$if(faculty)$
+{\large $faculty$ \par}
+\vspace{1.0cm}
+$endif$
+$if(academic_year)$
+{\large $academic_year$ \par}
+\vspace{0.4cm}
+$endif$
+$if(seminar)$
+{\large $seminar$ \par}
+\vspace{2.5cm}
+$endif$
+
+{\LARGE\bfseries $title$ \par}
+$if(subtitle)$
+\vspace{0.8cm}
+{\Large $subtitle$ \par}
+$endif$
+
+\vspace{4.0cm}
+
+$if(student_id)$
+{\large 学生番号 $student_id$ \par}
+\vspace{0.8cm}
+$endif$
+
+$for(author)$
+{\Large $author.name$ \par}
+$endfor$
+
+\end{center}
+\clearpage
+
+\pagestyle{plain}
+
+%% ==========================================
+%% 2. 目次
+%% ==========================================
+\tableofcontents
+\clearpage
+
+%% ==========================================
+%% 3. 要旨・キーワード
+%% ==========================================
+$if(abstract)$
+\section*{要旨}
+\addcontentsline{toc}{section}{要旨}
+$abstract$
+\par\vspace{0.6cm}
+$endif$
+
+$if(keywords)$
+\noindent\textbf{キーワード：} $for(keywords)$$it$$sep$， $endfor$
+\par\vspace{0.8cm}
+$endif$
+
+$if(eabstract)$
+\section*{Abstract}
+$eabstract$
+\par\vspace{0.4cm}
+$endif$
+
+$if(ekeywords)$
+\noindent\textbf{Keywords:} $for(ekeywords)$$it$$sep$, $endfor$
+\par\vspace{0.8cm}
+$endif$
+
+%% 本文 (各章)
+$body$
+
+%% 参考文献
+$if(bibliography)$
+\bibliographystyle{ipsjsort}
+\bibliography{references}
+$endif$
+
+\end{document}

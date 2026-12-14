@@ -1,0 +1,24 @@
+# templates/societies/gms_bachelor_thesis/society.yaml
+society_id: gms_bachelor_thesis
+display_name: "GMS学部 学部卒業論文 (1列レイアウト)"
+template_latex: "templates/societies/gms_bachelor_thesis/template.latex"
+assets_dir: "templates/ipsj"
+bib_style: "ipsjsort"
+tex_engine: "platex"
+bib_engine: "pbibtex"
+postprocess_mode: "none"
+
+geometry:
+  chars_per_line: 42.0
+  lines_per_page: 44.0
+  max_pages: 30
+  min_recommended_pages: 10.0
+  header_lines: 20.0
+  ref_lines_per_entry: 2.0
+  sec_heading_lines: 3.5
+  subsec_heading_lines: 2.5
+  fig_lines: 13.0
+  wide_fig_lines: 18.0
+  tbl_lines: 11.0
+  wide_tbl_lines: 16.0
+  eq_lines: 3.0

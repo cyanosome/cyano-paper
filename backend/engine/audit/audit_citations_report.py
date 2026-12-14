@@ -346,9 +346,16 @@ def write_citation_audit_report(
     workspace_root: Path,
     target_dir: str = "sample_src",
     output_path: str = "reports/citation_audit_report.md",
+    llm_bib_rel: str = "bib/references.bib",
+    verified_bib_rel: str = "bib/verified_references.bib",
 ) -> Tuple[Path, Dict[str, Any]]:
     """監査レポートを生成しファイルへ書き出す"""
-    audit_data = generate_citation_audit_data(workspace_root=workspace_root, target_dir=target_dir)
+    audit_data = generate_citation_audit_data(
+        workspace_root=workspace_root,
+        target_dir=target_dir,
+        llm_bib_rel=llm_bib_rel,
+        verified_bib_rel=verified_bib_rel,
+    )
     md_text = render_citation_audit_markdown(audit_data)
 
     out_file = workspace_root / output_path
@@ -359,19 +366,43 @@ def write_citation_audit_report(
 
 def main() -> int:
     parser = argparse.ArgumentParser(description="引用論文ごとの引用文脈・検証ステータス監査レポート生成ツール")
-    parser.add_argument("--target-dir", default="sample_src", help="監査対象の原稿ディレクトリ (デフォルト: sample_src)")
+    parser.add_argument("--project", default=None, help="プロジェクトID (projects/<project_id>/)")
+    parser.add_argument("--paper", default=None, help="論文ID (papers/<paper_id>/)")
+    parser.add_argument("--target-dir", default=None, help="監査対象の原稿ディレクトリ (未指定時はプロジェクト設定から解決)")
     parser.add_argument(
         "--output",
-        default="reports/citation_audit_report.md",
-        help="出力先 Markdown レポートパス (デフォルト: reports/citation_audit_report.md)",
+        default=None,
+        help="出力先 Markdown レポートパス",
     )
     parser.add_argument("--json", action="store_true", help="JSON 形式で標準出力に出力する")
     args = parser.parse_args()
 
+    target_dir = args.target_dir or "sample_src"
+    output_path = args.output or "reports/citation_audit_report.md"
+    llm_bib_rel = "bib/references.bib"
+    verified_bib_rel = "bib/verified_references.bib"
+
+    if args.project and args.paper:
+        from backend.engine.context.project_context import resolve_paper_context
+
+        ctx = resolve_paper_context(
+            repo_root=repo_root,
+            project_id=args.project,
+            paper_id=args.paper,
+            target_dir=args.target_dir,
+        )
+        target_dir = ctx.src_dir.relative_to(repo_root).as_posix()
+        llm_bib_rel = ctx.bib_path.relative_to(repo_root).as_posix()
+        verified_bib_rel = ctx.verified_bib_path.relative_to(repo_root).as_posix()
+        if not args.output:
+            output_path = (ctx.paper_dir / "reports" / "citation_audit_report.md").relative_to(repo_root).as_posix()
+
     out_file, audit_data = write_citation_audit_report(
         workspace_root=repo_root,
-        target_dir=args.target_dir,
-        output_path=args.output,
+        target_dir=target_dir,
+        output_path=output_path,
+        llm_bib_rel=llm_bib_rel,
+        verified_bib_rel=verified_bib_rel,
     )
 
     if args.json:

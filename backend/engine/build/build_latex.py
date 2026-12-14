@@ -175,6 +175,9 @@ def postprocess_latex_content(tex: str, mode: str = "ipsj_twocolumn") -> str:
     if mode == "ipsj_twocolumn":
         figure_pattern = re.compile(r'\\begin\{figure\}.*?\\end\{figure\}', re.DOTALL)
         tex = figure_pattern.sub(repl_figure, tex)
+    else:
+        # 1列テンプレート等ではオプション無しの \begin{figure} に [!htbp] を付与して単独フロートページ化を防止
+        tex = re.sub(r'\\begin\{figure\}(?!\[)', r'\\begin{figure}[!htbp]', tex)
 
     # 5. \text{...} 内の裸のアンダースコアのエスケープ
     def repl_text_underscore(m):
@@ -483,6 +486,7 @@ def build_intermediate_latex(
     project_id: str | None = None,
     paper_id: str | None = None,
     runner: str = "auto",
+    source_dir: str | None = None,
 ) -> Path:
     root = workspace_root or get_workspace_root()
     from backend.engine.context.society_profile import load_society_profile
@@ -497,11 +501,12 @@ def build_intermediate_latex(
     chapter_specs = None
     if project_id and paper_id:
         from backend.engine.context.project_context import resolve_paper_context
+        resolved_target_dir = source_dir or ("drafts" if target == "sample" else None)
         ctx = resolve_paper_context(
             repo_root=root,
             project_id=project_id,
             paper_id=paper_id,
-            target_dir="drafts" if target == "sample" else "src",
+            target_dir=resolved_target_dir,
         )
         dist_dir = ctx.dist_dir
         src_dir = ctx.src_dir
@@ -513,10 +518,10 @@ def build_intermediate_latex(
             dist_dir = root / "dist"
             src_dir = cand_src
         else:
-            default_paper = root / "projects" / "course-navi" / "papers" / "sig-dbs-2026"
+            default_paper = root / "projects" / "course-navi-syllabus" / "papers" / "sig-dbs-2026"
             sub = "drafts" if is_sample else "src"
             if (default_paper / sub).exists():
-                project_id = "course-navi"
+                project_id = "course-navi-syllabus"
                 paper_id = "sig-dbs-2026"
                 from backend.engine.context.project_context import resolve_paper_context
                 ctx = resolve_paper_context(
@@ -551,7 +556,7 @@ def build_intermediate_latex(
     paper_base = src_dir.parent if (project_id and paper_id) else root
     eval_fig = paper_base / "assets" / "eval_retrieval_comparison.png"
     db_file = ctx.experiments_db_path if ctx is not None else (root / "data" / "experiments.db")
-    if db_file.exists() and (not eval_fig.exists() or db_file.stat().st_mtime > eval_fig.stat().st_mtime):
+    if db_file is not None and db_file.exists() and (not eval_fig.exists() or db_file.stat().st_mtime > eval_fig.stat().st_mtime):
         try:
             from backend.engine.build.generate_eval_figures import generate_evaluation_figures
             generate_evaluation_figures(str(db_file), str(eval_fig))
@@ -679,7 +684,7 @@ def compile_latex_to_pdf(
         print(f"[build_latex] Compiling Overleaf project via local latexmk ({tex_engine}) ...")
         extractbb_bin = shutil.which("extractbb")
         if extractbb_bin and (project_dir / "assets").exists():
-            imgs = [str(p) for p in (project_dir / "assets").rglob("*") if p.suffix.lower() in {".png", ".jpg", ".pdf"}]
+            imgs = [str(p) for p in (project_dir / "assets").rglob("*") if p.suffix.lower() in {".png", ".jpg", ".jpeg", ".pdf"}]
             if imgs:
                 subprocess.run([extractbb_bin, *imgs], cwd=str(project_dir), capture_output=True, text=True, encoding="utf-8", errors="replace")
         res = subprocess.run(
@@ -704,7 +709,7 @@ def compile_latex_to_pdf(
             rel_proj = project_dir.relative_to(root).as_posix()
             container_cmd = (
                 f"cd /workspace/{rel_proj} && "
-                "find . -type f \\( -name '*.png' -o -name '*.jpg' -o -name '*.pdf' \\) "
+                "find . -type f \\( -name '*.png' -o -name '*.jpg' -o -name '*.jpeg' -o -name '*.pdf' \\) "
                 "-not -name 'main.pdf' -exec extractbb {} + 2>/dev/null || true && "
                 f"latexmk {tex_path.name}"
             )
@@ -763,13 +768,14 @@ def build_pipeline(
     paper_id: str | None = None,
     build_format: str = "pdf",
     runner: str = "auto",
+    source_dir: str | None = None,
 ) -> dict:
     root = get_workspace_root()
     from backend.engine.context.society_profile import load_society_profile
     society_profile = load_society_profile(root, project_id=project_id, paper_id=paper_id)
 
     tex_file = build_intermediate_latex(
-        target, root, project_id=project_id, paper_id=paper_id, runner=runner
+        target, root, project_id=project_id, paper_id=paper_id, runner=runner, source_dir=source_dir
     )
     project_dir = tex_file.parent
     zip_file = project_dir.parent / f"{target}_overleaf.zip"
@@ -834,9 +840,14 @@ def build_pipeline(
 
 def main():
     parser = argparse.ArgumentParser(description="LaTeX / PDF Build Pipeline")
-    parser.add_argument("--project", default="course-navi", help="プロジェクトID (projects/<project_id>/)")
+    parser.add_argument("--project", default="course-navi-syllabus", help="プロジェクトID (projects/<project_id>/)")
     parser.add_argument("--paper", default="sig-dbs-2026", help="論文ID (papers/<paper_id>/)")
-    parser.add_argument("--source", default=None, choices=["drafts", "src"], help="ビルド元ディレクトリ (drafts または src)")
+    parser.add_argument(
+        "--source",
+        default=None,
+        choices=["manuscript", "drafts", "src"],
+        help="ビルド元ディレクトリ (manuscript, drafts, または src)",
+    )
     parser.add_argument("--target", default="paper", choices=["paper", "sample"], help="[後方互換] ビルド対象 (paper=src, sample=drafts)")
     parser.add_argument("--format", dest="build_format", default="pdf", choices=["pdf", "tex", "overleaf", "all"], help="出力形式")
     parser.add_argument("--runner", default="auto", choices=["auto", "local", "docker"], help="実行バックエンド")
@@ -852,6 +863,7 @@ def main():
         paper_id=args.paper,
         build_format=args.build_format,
         runner=args.runner,
+        source_dir=args.source,
     )
     if res["success"]:
         print("=" * 60)

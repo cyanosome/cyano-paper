@@ -1,0 +1,24 @@
+# templates/societies/deim/society.yaml
+society_id: deim
+display_name: "DEIM (データ工学と情報マネジメントに関するフォーラム)"
+template_latex: "templates/societies/deim/template.latex"
+assets_dir: "templates/deim"
+bib_style: "jplain"
+tex_engine: "platex"
+bib_engine: "pbibtex"
+postprocess_mode: "ipsj_twocolumn"
+
+geometry:
+  chars_per_line: 24.0
+  lines_per_page: 96.0
+  max_pages: 8
+  min_recommended_pages: 4.0
+  header_lines: 30.0
+  ref_lines_per_entry: 2.5
+  sec_heading_lines: 3.5
+  subsec_heading_lines: 2.5
+  fig_lines: 13.0
+  wide_fig_lines: 26.0
+  tbl_lines: 11.0
+  wide_tbl_lines: 20.0
+  eq_lines: 3.0
