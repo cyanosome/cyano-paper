@@ -1,0 +1,7 @@
+project_id: sample-project
+name: Sample Research Project
+description: 汎用論文執筆基盤 (cyano-paper) のテスト・動作確認用サンプルプロジェクト
+shared:
+  bib_dir: shared/bib
+  context_dir: shared/context
+  experiments_db: shared/experiments.db

@@ -1,4 +1,4 @@
-"""backend.mcp_hub.tools.git_tool - 実装リポジトリ (course-navigator) のローカル Git 差分・履歴照会ツール
+"""backend.mcp_hub.tools.git_tool - 実装リポジトリ (target_repo) のローカル Git 差分・履歴照会ツール
 
 仕様・目的:
   - 論文執筆エージェント（section_drafter, peer_reviewer, area_chair）向けに、

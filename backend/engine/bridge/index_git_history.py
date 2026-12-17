@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
-"""scripts/index_git_history.py - 実装リポジトリ (course-navigator) の Git 履歴・開発変遷インデクサー
+"""backend/engine/bridge/index_git_history.py - 実装リポジトリ (target_repo) の Git 履歴・開発変遷インデクサー
 
 仕様・目的:
   - 論文執筆エージェント（特に第3章・第4章を担当する section_drafter）向けに、
     実装リポジトリの開発変遷・マイルストーン・設計意図を構造化した SSOT (context/implementation_history.md) を自動生成する。
   - Conventional Commits 規約 (feat, fix, docs, refactor, perf, build 等) およびスコープをパースし、
     コンポーネント別・時系列別に集計する。
-  - --all オプションにより全ブランチ（長崎大学、駒澤大学、関西大学へのピボット履歴等）を網羅集計する。
+  - --all オプションにより全ブランチの開発履歴を網羅集計する。
 """
 
 from __future__ import annotations

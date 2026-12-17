@@ -21,8 +21,9 @@ services:
       POSTGRES_APP_USER: ${POSTGRES_APP_USER:-app_user}
       POSTGRES_APP_PASSWORD: ${POSTGRES_APP_PASSWORD:-}
       REVIEW_ACCESS_TOKEN: ${REVIEW_ACCESS_TOKEN:-}
+      ADMIN_EMAILS: ${ADMIN_EMAILS:-}
     volumes:
-      - ./projects:/app/projects
+      - ${PROJECTS_DIR:-./projects}:/app/projects
       - ./templates:/app/templates:ro
       - ./.agents:/app/.agents:ro
     command: ["fastapi", "run", "backend/api/main.py", "--host", "0.0.0.0", "--port", "8000", "--proxy-headers"]

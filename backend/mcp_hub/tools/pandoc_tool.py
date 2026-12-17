@@ -24,11 +24,18 @@ class PandocTool(BaseTool):
 
     def __init__(self, workspace_root: Path | None = None) -> None:
         self.workspace_root = workspace_root or Path.cwd()
-        default_paper = self.workspace_root / "projects" / "course-navi-syllabus" / "papers" / "sig-dbs-2026"
+        from backend.engine.context.project_context import get_default_paper_ids
+
+        def_proj, def_pap = get_default_paper_ids(self.workspace_root)
+        default_paper = (
+            self.workspace_root / "projects" / def_proj / "papers" / def_pap
+            if def_proj and def_pap
+            else None
+        )
         if (self.workspace_root / "config" / "target_conf.yaml").exists():
             self.dist_dir = self.workspace_root / "dist"
             self.config_path = self.workspace_root / "config" / "target_conf.yaml"
-        elif (default_paper / "paper.yaml").exists():
+        elif default_paper and (default_paper / "paper.yaml").exists():
             self.dist_dir = default_paper / "dist"
             self.config_path = default_paper / "paper.yaml"
         else:
@@ -174,10 +181,14 @@ class PandocTool(BaseTool):
             current_phase = (phase or self._get_writing_phase(cfg_path)).lower().strip()
             src_path = resolved_src if resolved_src is not None else (self.workspace_root / target_dir)
             if not src_path.exists() and target_dir in {"sample_src", "src"}:
-                sub = "drafts" if target_dir == "sample_src" else "src"
-                alt = self.workspace_root / "projects" / "course-navi-syllabus" / "papers" / "sig-dbs-2026" / sub
-                if alt.exists():
-                    src_path = alt
+                from backend.engine.context.project_context import get_default_paper_ids
+
+                def_proj, def_pap = get_default_paper_ids(self.workspace_root)
+                if def_proj and def_pap:
+                    sub = "drafts" if target_dir == "sample_src" else "src"
+                    alt = self.workspace_root / "projects" / def_proj / "papers" / def_pap / sub
+                    if alt.exists():
+                        src_path = alt
             if not src_path.exists():
                 return {
                     "success": False,

@@ -28,7 +28,7 @@ def temp_bib_workspace(tmp_path: Path) -> Path:
     repo_root = Path(__file__).resolve().parent.parent
     # RBAC とアンカー資産のコピー
     shutil.copy(repo_root / "templates" / "schemas" / "anchor.schema.json", tmp_path / "templates" / "schemas" / "anchor.schema.json")
-    shutil.copy(repo_root / "projects" / "course-navi-syllabus" / "papers" / "sig-dbs-2026" / "anchor.sample.json", tmp_path / "context" / "anchor.sample.json")
+    shutil.copy(repo_root / "projects" / "sample-project" / "papers" / "sample-paper" / "anchor.sample.json", tmp_path / "context" / "anchor.sample.json")
 
     # target_conf.yaml
     (tmp_path / "config" / "target_conf.yaml").write_text(

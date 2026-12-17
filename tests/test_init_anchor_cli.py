@@ -39,23 +39,22 @@ def test_cli_scaffold_dry_run(repo_root: Path):
 
 
 def test_cli_from_proposal_dry_run(repo_root: Path):
-    """--from-proposal projects/course-navi-syllabus/shared/context/research_context.md --dry-run の検証"""
+    """--from-proposal projects/sample-project/shared/context/research_context.md --dry-run の検証"""
     res = run_cli(
         "--from-proposal",
-        "projects/course-navi-syllabus/shared/context/research_context.md",
+        "projects/sample-project/shared/context/research_context.md",
         "--dry-run",
         repo_root=repo_root,
     )
     assert res.returncode == 0, f"CLI実行失敗: {res.stderr}"
-    assert any(w in res.stdout for w in ["カリキュラム", "知識グラフ", "コースナビゲーション", "履修"])
     assert "検証ステータス: PASS" in res.stdout
 
 
 def test_cli_validate_existing_sample(repo_root: Path):
-    """--validate projects/course-navi-syllabus/papers/sig-dbs-2026/anchor.sample.json の検証"""
+    """--validate projects/sample-project/papers/sample-paper/anchor.sample.json の検証"""
     res = run_cli(
         "--validate",
-        "projects/course-navi-syllabus/papers/sig-dbs-2026/anchor.sample.json",
+        "projects/sample-project/papers/sample-paper/anchor.sample.json",
         repo_root=repo_root,
     )
     assert res.returncode == 0
@@ -83,7 +82,7 @@ def test_cli_file_generation_and_overwrite_protection(repo_root: Path):
         # 1. 新規ファイル作成
         res1 = run_cli(
             "--from-proposal",
-            "projects/course-navi-syllabus/shared/context/research_context.md",
+            "projects/sample-project/shared/context/research_context.md",
             "--output",
             str(out_file),
             repo_root=repo_root,

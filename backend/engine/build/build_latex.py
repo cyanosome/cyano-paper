@@ -518,12 +518,13 @@ def build_intermediate_latex(
             dist_dir = root / "dist"
             src_dir = cand_src
         else:
-            default_paper = root / "projects" / "course-navi-syllabus" / "papers" / "sig-dbs-2026"
+            from backend.engine.context.project_context import get_default_paper_ids, resolve_paper_context
+
+            def_proj, def_pap = get_default_paper_ids(root)
             sub = "drafts" if is_sample else "src"
-            if (default_paper / sub).exists():
-                project_id = "course-navi-syllabus"
-                paper_id = "sig-dbs-2026"
-                from backend.engine.context.project_context import resolve_paper_context
+            if def_proj and def_pap and (root / "projects" / def_proj / "papers" / def_pap / sub).exists():
+                project_id = def_proj
+                paper_id = def_pap
                 ctx = resolve_paper_context(
                     repo_root=root,
                     project_id=project_id,
@@ -840,8 +841,8 @@ def build_pipeline(
 
 def main():
     parser = argparse.ArgumentParser(description="LaTeX / PDF Build Pipeline")
-    parser.add_argument("--project", default="course-navi-syllabus", help="プロジェクトID (projects/<project_id>/)")
-    parser.add_argument("--paper", default="sig-dbs-2026", help="論文ID (papers/<paper_id>/)")
+    parser.add_argument("--project", default=None, help="プロジェクトID (projects/<project_id>/)")
+    parser.add_argument("--paper", default=None, help="論文ID (papers/<paper_id>/)")
     parser.add_argument(
         "--source",
         default=None,

@@ -69,7 +69,7 @@ class ToolRegistry:
         # 5. 第1・2章高度化向け学術文献調査・2段階BibTeXステージングツールの登録
         self.register_tool(LiteratureSurveyTool(self.workspace_root, novelty_tool=novelty_tool))
 
-        # 6. 実装リポジトリ (course-navigator) のローカル Git 差分・履歴照会ツールの登録
+        # 6. 実装リポジトリのローカル Git 差分・履歴照会ツールの登録
         self.register_tool(GitTool(self.workspace_root))
 
     def register_tool(self, tool: BaseTool) -> None:

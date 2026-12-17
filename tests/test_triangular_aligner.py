@@ -16,7 +16,7 @@ def repo_root() -> Path:
 
 @pytest.fixture
 def sample_anchor(repo_root: Path) -> dict:
-    anchor_path = repo_root / "projects" / "course-navi-syllabus" / "papers" / "sig-dbs-2026" / "anchor.sample.json"
+    anchor_path = repo_root / "projects" / "sample-project" / "papers" / "sample-paper" / "anchor.sample.json"
     with open(anchor_path, encoding="utf-8") as f:
         return json.load(f)
 
@@ -35,6 +35,8 @@ def test_clean_sample_src_alignment(tmp_path: Path, sample_anchor: dict):
 
     c1_title = sample_anchor["contributions"][0]["title"]
     c2_title = sample_anchor["contributions"][1]["title"]
+    c1_metric = sample_anchor["contributions"][0].get("expected_metric", "metric_1")
+    c2_metric = sample_anchor["contributions"][1].get("expected_metric", "metric_2")
 
     (draft_dir / "01_introduction.md").write_text(
         f"# はじめに\n\n本研究の主貢献は以下の2点である。\n- **C1: {c1_title}**\n- **C2: {c2_title}**\n",
@@ -42,8 +44,8 @@ def test_clean_sample_src_alignment(tmp_path: Path, sample_anchor: dict):
     )
     (draft_dir / "05_evaluation.md").write_text(
         "# 評価実験\n\n"
-        f"{c1_title} に関する tradeoff_frontier (precision_vs_path_coverage, latency) を計測した。レイテンシは 12.4 ms であった。\n"
-        f"{c2_title} に関する qualitative_interview_evaluation を実施し、5 名の被験者中 4 名から有効性が確認された。\n",
+        f"{c1_title} に関する {c1_metric} を計測した。レイテンシは 12.4 ms であった。\n"
+        f"{c2_title} に関する {c2_metric} を実施し、5 名の被験者中 4 名から有効性が確認された。\n",
         encoding="utf-8",
     )
     (draft_dir / "06_conclusion.md").write_text(
@@ -123,12 +125,14 @@ def test_conclusion_drift_detected(repo_root: Path, sample_anchor: dict):
 
     c1_title = sample_anchor["contributions"][0]["title"]
     c2_title = sample_anchor["contributions"][1]["title"]
+    c1_metric = sample_anchor["contributions"][0].get("expected_metric", "metric_1")
+    c2_metric = sample_anchor["contributions"][1].get("expected_metric", "metric_2")
 
     sec1_text = f"# はじめに\n\n- **C1: {c1_title}**\n- **C2: {c2_title}**\n"
     sec5_text = (
         "# 実験\n\n"
-        f"{c1_title} の precision_vs_path_coverage および latency 12.4 ms を測定した。\n"
-        f"{c2_title} の qualitative_interview_evaluation を実施した。\n"
+        f"{c1_title} の {c1_metric} および latency 12.4 ms を測定した。\n"
+        f"{c2_title} の {c2_metric} を実施した。\n"
     )
     # 第6章から C2 の言及を意図的に欠落させる
     sec6_text = f"# おわりに\n\n本稿では {c1_title} について総括した。\n"
@@ -146,7 +150,7 @@ def test_conclusion_drift_detected(repo_root: Path, sample_anchor: dict):
 def test_sqlite_experiments_db_verification(repo_root: Path, tmp_path: Path):
     """SQLite experiments.db 接続およびデータ存在検査"""
     # 1. 正常系: 実在する data/experiments.db
-    real_db = repo_root / "projects" / "course-navi-syllabus" / "shared" / "experiments.db"
+    real_db = repo_root / "projects" / "sample-project" / "shared" / "experiments.db"
     aligner_real = TriangularAligner(workspace_root=repo_root, db_path=real_db)
     assert aligner_real._verify_in_db("latency_reduction_ratio") is True
 

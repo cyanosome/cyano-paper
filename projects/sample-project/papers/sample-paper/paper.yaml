@@ -1,0 +1,13 @@
+paper_id: sample-paper
+title: サンプルハイブリッド検索論文
+target:
+  society: IPSJ
+  venue: サンプル研究会
+  deadline: "2026-12-31"
+format_constraints:
+  writing_phase: ideation
+  citation_mode: llm_assisted
+  max_pages: 6
+evaluation:
+  active_experiment_id: exp_sample_01
+  experiments_db: ../../shared/experiments.db

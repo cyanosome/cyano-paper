@@ -71,14 +71,26 @@ class MetricsTool(BaseTool):
         elif (self.workspace_root / "config" / "target_conf.yaml").exists():
             self.config_path = self.workspace_root / "config" / "target_conf.yaml"
         else:
-            default_cfg = self.workspace_root / "projects" / "course-navi-syllabus" / "papers" / "sig-dbs-2026" / "paper.yaml"
-            self.config_path = default_cfg if default_cfg.exists() else (self.workspace_root / "config" / "target_conf.yaml")
+            from backend.engine.context.project_context import get_default_paper_ids
+
+            def_proj, def_pap = get_default_paper_ids(self.workspace_root)
+            if def_proj and def_pap:
+                default_cfg = self.workspace_root / "projects" / def_proj / "papers" / def_pap / "paper.yaml"
+                self.config_path = default_cfg if default_cfg.exists() else (self.workspace_root / "config" / "target_conf.yaml")
+            else:
+                self.config_path = self.workspace_root / "config" / "target_conf.yaml"
 
         if (self.workspace_root / "data" / "experiments.db").exists():
             self.db_path = self.workspace_root / "data" / "experiments.db"
         else:
-            default_db = self.workspace_root / "projects" / "course-navi-syllabus" / "shared" / "experiments.db"
-            self.db_path = default_db if default_db.exists() else (self.workspace_root / "data" / "experiments.db")
+            from backend.engine.context.project_context import get_default_paper_ids
+
+            def_proj, _ = get_default_paper_ids(self.workspace_root)
+            if def_proj:
+                default_db = self.workspace_root / "projects" / def_proj / "shared" / "experiments.db"
+                self.db_path = default_db if default_db.exists() else (self.workspace_root / "data" / "experiments.db")
+            else:
+                self.db_path = self.workspace_root / "data" / "experiments.db"
         self.schema: EvaluationSchema = load_evaluation_schema(
             self.workspace_root, project_id=project_id, paper_id=paper_id
         )

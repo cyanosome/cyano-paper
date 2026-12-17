@@ -30,3 +30,9 @@ scratch/
 # ローカル実行時 DB / ビルドキャッシュ
 .local_review.db
 *.tsbuildinfo
+assets/mermaid_cache/
+data/literature_cache.db
+
+# 実論文プロジェクトデータ（Public リポジトリ切り出し時に除外、サンプルのみ許可）
+projects/*
+!projects/sample-project/

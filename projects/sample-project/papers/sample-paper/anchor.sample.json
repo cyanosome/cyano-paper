@@ -1,0 +1,80 @@
+{
+  "$schema": "../../../templates/schemas/anchor.schema.json",
+  "paper_metadata": {
+    "title_ja": "ハイブリッド検索アーキテクチャによる構造化知識探索の検討",
+    "title_en": "Study on Structured Knowledge Retrieval via Hybrid Search Architecture",
+    "target_venue": "情報処理学会 サンプル研究会",
+    "target_deadline": "2026-12-31",
+    "page_limit": 6,
+    "authors": [
+      {
+        "name_ja": "情報 太郎",
+        "name_en": "Taro Joho",
+        "affiliation_ja": "サンプル大学",
+        "affiliation_en": "Sample University"
+      }
+    ],
+    "keywords_ja": [
+      "ハイブリッド検索",
+      "知識グラフ",
+      "ベクトル検索"
+    ],
+    "keywords_en": [
+      "Hybrid Retrieval",
+      "Knowledge Graph",
+      "Vector Search"
+    ],
+    "structured_abstract": {
+      "background": "構造化知識と非構造テキストが混在する大規模データにおいて，高精度な情報検索が求められている．",
+      "problem": "単一のベクトル検索では構造的制約を十分に考慮できず，グラフ探索のみでは語彙の揺らぎに弱いという課題がある．",
+      "proposed_approach": "本研究では，ベクトル検索とグラフ探索を統合したハイブリッド検索枠組みを提案する．",
+      "key_results": "公開ベンチマークを用いた評価実験により，従来手法と比較して再現率および適合率の両立を確認した．",
+      "conclusion": "本稿では，提案ハイブリッド検索手法の設計と定量的評価結果を報告する．"
+    }
+  },
+  "contributions": [
+    {
+      "id": "C1",
+      "title": "ベクトル検索とグラフ探索の直交ハイブリッド検索枠組みの設計",
+      "claim_ja": "非構造テキスト意味検索と構造グラフ探索を統合する検索枠組みを設計し，適合率と構造被覆率のトレードオフを定量的に評価した点．",
+      "claim_en": "Designed a hybrid retrieval framework integrating dense semantic search and graph traversal, quantitatively evaluating the trade-off between relevance and structural coverage.",
+      "target_section_method": "3.1, 3.2",
+      "target_section_eval": "5.1, 5.2",
+      "expected_metric": "tradeoff_frontier (precision_vs_path_coverage, latency)",
+      "target_baseline": "Pure Vector / Pure Graph"
+    },
+    {
+      "id": "C2",
+      "title": "ベンチマークデータセットによるハイブリッド検索の有効性検証",
+      "claim_ja": "標準ベンチマークを用いた比較実験により，従来手法に対する再現率および応答レイテンシの改善を示した点．",
+      "claim_en": "Demonstrated improvements in recall and response latency over baseline methods through comparative benchmark experiments.",
+      "target_section_method": "3.3",
+      "target_section_eval": "5.3",
+      "expected_metric": "recall_at_10",
+      "target_baseline": "Conventional Keyword Search"
+    }
+  ],
+  "global_notation_table": [
+    {
+      "symbol": "$q$",
+      "latex_cmd": "q",
+      "definition": "利用者が入力する自然言語クエリ",
+      "type_or_domain": "Natural language query string",
+      "first_introduced_section": "3.2"
+    },
+    {
+      "symbol": "$\\mathbf{v}(x)$",
+      "latex_cmd": "\\mathbf{v}(x)",
+      "definition": "テキスト要素 $x$ の埋め込みベクトル",
+      "type_or_domain": "\\mathbf{v}(x) \\in \\mathbb{R}^d",
+      "first_introduced_section": "3.2"
+    },
+    {
+      "symbol": "$S_{\\text{vec}}(q, c)$",
+      "latex_cmd": "S_{\\text{vec}}(q, c)",
+      "definition": "クエリ $q$ と候補 $c$ の埋め込みベクトル間のコサイン類似度スコア",
+      "type_or_domain": "S_{\\text{vec}}(q, c) \\in [-1, 1]",
+      "first_introduced_section": "3.2"
+    }
+  ]
+}

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""scripts/index_system_assets.py - 実装資産 (external/course-navigator) システム構造インデックス自動生成スクリプト
+"""backend/engine/bridge/index_system_assets.py - 実装資産 (target_repo) システム構造インデックス自動生成スクリプト
 
 仕様準拠:
   - Phase 6 ロードマップ Milestone 6.2.1: 実装資産の透過マウントとインデックス整備
@@ -179,7 +179,7 @@ def generate_system_overview(external_root: Path, output_path: Path) -> None:
         "# Course Navigator システム実装概要 (Single Source of Architecture & Code)",
         "",
         "> [!IMPORTANT]",
-        "> 本ドキュメントは、隣接リポジトリ `external/course-navigator` に存在する実際の実装コード、",
+        "> 本ドキュメントは、対象実装リポジトリに存在する実際の実装コード、",
         "> DBスキーマ、Cypherクエリ、FastAPIエンドポイント、Agentワークフローを自動インデックス化したものである（Milestone 6.2.1 準拠）。",
         "> 論文執筆エージェント（特に第3章・第4章を担当する `section_drafter`）は、推測を排して本仕様に完全に準拠して記述すること。",
         "",

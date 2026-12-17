@@ -46,7 +46,7 @@ def test_generate_scaffold_validity(anchor_tool: AnchorTool):
 def test_validate_anchor_valid_and_invalid(anchor_tool: AnchorTool, repo_root: Path):
     """validate_anchor による正当および不正なデータの識別検証"""
     # 1. 既存の sample_anchor を検証
-    sample_path = repo_root / "projects" / "course-navi-syllabus" / "papers" / "sig-dbs-2026" / "anchor.sample.json"
+    sample_path = repo_root / "projects" / "sample-project" / "papers" / "sample-paper" / "anchor.sample.json"
     sample_text = sample_path.read_text(encoding="utf-8")
     is_valid, errors, data = anchor_tool.validate_anchor(sample_text)
     assert is_valid is True
@@ -144,7 +144,7 @@ def test_repair_anchor_fixes_imperfections(anchor_tool: AnchorTool):
 
 def test_extract_from_proposal(anchor_tool: AnchorTool, repo_root: Path):
     """context/research_context.md からの企画書抽出機能の検証"""
-    prop_path = repo_root / "projects" / "course-navi-syllabus" / "shared" / "context" / "research_context.md"
+    prop_path = repo_root / "projects" / "sample-project" / "shared" / "context" / "research_context.md"
     prop_text = prop_path.read_text(encoding="utf-8")
 
     extracted = anchor_tool.extract_from_proposal(prop_text, auto_repair=True)
@@ -152,9 +152,8 @@ def test_extract_from_proposal(anchor_tool: AnchorTool, repo_root: Path):
     assert is_valid is True, f"抽出されたアンカーがスキーマ不適合です: {errors}"
 
     meta = extracted["paper_metadata"]
-    assert any(w in meta["title_ja"] for w in ["カリキュラム", "知識グラフ", "コースナビゲーション", "履修"])
+    assert len(meta["title_ja"]) > 0
     assert "情報処理学会" in meta["target_venue"]
-    assert meta["target_deadline"] == "2026-11-13"
     assert len(meta["authors"]) >= 1
     assert len(meta["keywords_ja"]) >= 1
 

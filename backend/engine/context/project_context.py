@@ -399,17 +399,57 @@ def resolve_target_code_repo(
                     p = (cfg_path.parent / p).resolve()
                 candidates.append(p)
 
-    # 後方互換フォールバック
+    # 互換環境変数フォールバック
     env_legacy = os.environ.get("COURSE_NAVIGATOR_REPO")
     if env_legacy:
         candidates.append(Path(env_legacy).expanduser().resolve())
 
+    candidates.append(repo_root / "external" / "target-repo")
     candidates.append(repo_root / "external" / "course-navigator")
     candidates.append(repo_root.parent / "course-navigator")
-    candidates.append(Path("C:/dev/course-navigator"))
 
     for c in candidates:
         if c.exists() and (c / ".git").exists():
             return c
 
-    return candidates[0] if candidates else repo_root.parent / "course-navigator"
+    return candidates[0] if candidates else repo_root / "external" / "target-repo"
+
+
+def get_default_paper_ids(repo_root: Path) -> Tuple[Optional[str], Optional[str]]:
+    """
+    デフォルトの (project_id, paper_id) を解決する。
+    1. 環境変数 DEFAULT_PROJECT_ID / DEFAULT_PAPER_ID
+    2. projects/ 配下の実プロジェクト（sample-project 以外を優先し、なければ sample-project）
+    """
+    env_proj = os.environ.get("DEFAULT_PROJECT_ID", "").strip()
+    env_paper = os.environ.get("DEFAULT_PAPER_ID", "").strip()
+    if env_proj and env_paper:
+        return env_proj, env_paper
+
+    projects_dir = Path(repo_root).resolve() / "projects"
+    if not projects_dir.exists():
+        return None, None
+
+    candidates = [p for p in sorted(projects_dir.iterdir()) if p.is_dir() and (p / "papers").exists()]
+    # 1. sample-project 以外で drafts/src と shared/experiments.db を持つプロジェクトを優先
+    # 2. なければ sample-project を優先
+    def _sort_key(p: Path) -> tuple[int, int, str]:
+        is_sample = 1 if p.name == "sample-project" else 0
+        has_db = 0 if (p / "shared" / "experiments.db").exists() else 1
+        return (has_db, is_sample, p.name)
+
+    candidates.sort(key=_sort_key)
+
+    for proj_dir in candidates:
+        papers_dir = proj_dir / "papers"
+        papers = [pap for pap in sorted(papers_dir.iterdir()) if pap.is_dir()]
+        for pap in papers:
+            if (pap / "drafts").exists():
+                return proj_dir.name, pap.name
+        for pap in papers:
+            if (pap / "src").exists():
+                return proj_dir.name, pap.name
+        if papers:
+            return proj_dir.name, papers[0].name
+
+    return None, None
