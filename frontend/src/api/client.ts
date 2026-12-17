@@ -4,7 +4,6 @@ import type {
   ChapterContentResponse,
   ChapterUpdateResponse,
   PaperDetail,
-  ProjectSummary,
   ReplyOut,
   ReviewComment,
 } from '../types/paper'
@@ -16,6 +15,13 @@ export class UnauthorizedError extends Error {
   constructor(message = 'Access token is required or invalid.') {
     super(message)
     this.name = 'UnauthorizedError'
+  }
+}
+
+export class ForbiddenError extends Error {
+  constructor(message = 'You do not have permission to access this paper.') {
+    super(message)
+    this.name = 'ForbiddenError'
   }
 }
 
@@ -61,6 +67,10 @@ async function requestJson<T>(path: string, init: RequestInit = {}): Promise<T> 
     throw new UnauthorizedError()
   }
 
+  if (res.status === 403) {
+    throw new ForbiddenError()
+  }
+
   if (!res.ok) {
     let detail = `HTTP ${res.status}`
     try {
@@ -73,10 +83,6 @@ async function requestJson<T>(path: string, init: RequestInit = {}): Promise<T> 
   }
 
   return (await res.json()) as T
-}
-
-export function fetchProjects(): Promise<ProjectSummary[]> {
-  return requestJson<ProjectSummary[]>('/projects')
 }
 
 export function fetchPaperDetail(

@@ -10,7 +10,7 @@ import yaml
 from fastapi import APIRouter, Depends, HTTPException, Request, status
 from fastapi.responses import FileResponse
 
-from backend.api.auth import require_review_token
+from backend.api.auth import require_paper_access
 from backend.api.schemas import (
     AuditFindingOut,
     AuditResponse,
@@ -27,7 +27,7 @@ from backend.engine.audit.audit_paper import PaperAuditor
 from backend.engine.build.build_latex import build_pipeline
 from backend.engine.context.project_context import PaperContext, resolve_paper_context
 
-router = APIRouter(tags=["papers"], dependencies=[Depends(require_review_token)])
+router = APIRouter(tags=["papers"], dependencies=[Depends(require_paper_access)])
 
 
 def _get_workspace_root(request: Request) -> Path:
@@ -90,48 +90,6 @@ def _read_paper_title(ctx: PaperContext) -> str:
         except Exception:
             pass
     return ctx.paper_id or "untitled"
-
-
-@router.get("/projects", response_model=List[ProjectSummary])
-def list_projects(request: Request) -> List[ProjectSummary]:
-    root = _get_workspace_root(request)
-    projects_dir = root / "projects"
-    if not projects_dir.exists():
-        return []
-
-    out: List[ProjectSummary] = []
-    for p_dir in sorted(projects_dir.iterdir()):
-        if not p_dir.is_dir():
-            continue
-        proj_id = p_dir.name
-        proj_name = proj_id
-        proj_yaml = p_dir / "project.yaml"
-        if proj_yaml.exists():
-            try:
-                ydata = yaml.safe_load(proj_yaml.read_text(encoding="utf-8")) or {}
-                if isinstance(ydata, dict) and ydata.get("name"):
-                    proj_name = str(ydata["name"])
-            except Exception:
-                pass
-
-        papers_dir = p_dir / "papers"
-        paper_refs: List[PaperRef] = []
-        if papers_dir.exists():
-            for pap in sorted(papers_dir.iterdir()):
-                if not pap.is_dir():
-                    continue
-                ctx = resolve_paper_context(repo_root=root, project_id=proj_id, paper_id=pap.name)
-                paper_refs.append(
-                    PaperRef(
-                        project_id=proj_id,
-                        paper_id=pap.name,
-                        title=_read_paper_title(ctx),
-                        society=ctx.society,
-                        writing_phase=ctx.writing_phase,
-                    )
-                )
-        out.append(ProjectSummary(project_id=proj_id, name=proj_name, papers=paper_refs))
-    return out
 
 
 @router.get("/projects/{project_id}/papers/{paper_id}", response_model=PaperDetail)

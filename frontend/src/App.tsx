@@ -6,7 +6,7 @@ import {
   createComment,
   fetchChapterContent,
   fetchPaperDetail,
-  fetchProjects,
+  ForbiddenError,
   getPdfEmbedUrl,
   initTokenFromUrl,
   listComments,
@@ -20,15 +20,31 @@ import { ModernReviewLayout } from './components/ModernReviewLayout'
 import type {
   AuditFindingOut,
   PaperDetail,
-  ProjectSummary,
   ReviewComment,
   SelectionDraft,
 } from './types/paper'
 
 const REVIEWER_NAME_KEY = 'cyano_reviewer_name'
 
+function parsePaperRoute(pathname: string): { projectId: string; paperId: string } | null {
+  const shortMatch = pathname.match(/^\/p\/([^/]+)\/([^/]+)\/?$/)
+  if (shortMatch) {
+    return {
+      projectId: decodeURIComponent(shortMatch[1]),
+      paperId: decodeURIComponent(shortMatch[2]),
+    }
+  }
+  const apiStyleMatch = pathname.match(/^\/projects\/([^/]+)\/papers\/([^/]+)\/?$/)
+  if (apiStyleMatch) {
+    return {
+      projectId: decodeURIComponent(apiStyleMatch[1]),
+      paperId: decodeURIComponent(apiStyleMatch[2]),
+    }
+  }
+  return null
+}
+
 export default function App() {
-  const [projects, setProjects] = useState<ProjectSummary[]>([])
   const [paper, setPaper] = useState<PaperDetail | null>(null)
   const [activeChapterFile, setActiveChapterFile] = useState<string>('')
   const [chapterContent, setChapterContent] = useState<string>('')
@@ -86,17 +102,16 @@ export default function App() {
     setLoadError(null)
     try {
       initTokenFromUrl()
-      const projs = await fetchProjects()
-      setProjects(projs)
-      setNeedsToken(false)
-
-      const firstPaper = projs.flatMap((p) => p.papers)[0]
-      if (!firstPaper) {
-        setLoadError('利用可能な論文プロジェクトが見つかりませんでした。')
+      const route = parsePaperRoute(window.location.pathname)
+      if (!route) {
+        setLoadError(
+          '論文の専用 URL（例: /p/<project_id>/<paper_id>）からアクセスしてください。'
+        )
         return
       }
+      setNeedsToken(false)
 
-      const detail = await fetchPaperDetail(firstPaper.project_id, firstPaper.paper_id)
+      const detail = await fetchPaperDetail(route.projectId, route.paperId)
       setPaper(detail)
 
       const firstExistingChapter =
@@ -125,6 +140,10 @@ export default function App() {
     } catch (err) {
       if (err instanceof UnauthorizedError) {
         setNeedsToken(true)
+      } else if (err instanceof ForbiddenError) {
+        setLoadError(
+          'この論文へのアクセス権限がありません。許可された Google アカウントでログインしているか確認してください。'
+        )
       } else {
         setLoadError(err instanceof Error ? err.message : '初期化に失敗しました。')
       }
@@ -340,11 +359,9 @@ export default function App() {
         </div>
 
         <div className="flex shrink-0 items-center gap-2 text-xs text-slate-500">
-          {projects.length > 0 && (
-            <span className="whitespace-nowrap rounded-md bg-slate-100 px-2 py-1 font-mono text-[11px] text-slate-600">
-              {paper.society} • {paper.writing_phase}
-            </span>
-          )}
+          <span className="whitespace-nowrap rounded-md bg-slate-100 px-2 py-1 font-mono text-[11px] text-slate-600">
+            {paper.society} • {paper.writing_phase}
+          </span>
         </div>
       </header>
 

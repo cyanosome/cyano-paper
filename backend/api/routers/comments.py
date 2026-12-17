@@ -4,7 +4,7 @@ from __future__ import annotations
 from typing import List, Literal, Optional
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 
-from backend.api.auth import require_review_token
+from backend.api.auth import require_paper_access
 from backend.api.db import ReviewDatabase
 from backend.api.schemas import (
     CommentCreate,
@@ -14,7 +14,7 @@ from backend.api.schemas import (
     ReplyOut,
 )
 
-router = APIRouter(tags=["comments"], dependencies=[Depends(require_review_token)])
+router = APIRouter(tags=["comments"], dependencies=[Depends(require_paper_access)])
 
 
 def _get_db(request: Request) -> ReviewDatabase:

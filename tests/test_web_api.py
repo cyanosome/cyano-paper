@@ -35,7 +35,7 @@ def _setup_sample_workspace(ws: Path) -> None:
         encoding="utf-8",
     )
     sample_anc = json.loads(
-        (real_repo / "projects" / "course-navi-syllabus" / "papers" / "sig-dbs-2026" / "anchor.sample.json").read_text(encoding="utf-8")
+        (real_repo / "projects" / "sample-project" / "papers" / "sample-paper" / "anchor.sample.json").read_text(encoding="utf-8")
     )
     sample_anc["paper_metadata"]["title_ja"] = "デモ論文タイトル"
     (paper / "anchor.json").write_text(json.dumps(sample_anc, ensure_ascii=False), encoding="utf-8")
@@ -53,10 +53,11 @@ def test_web_api_auth_token_enforcement(tmp_path: Path, monkeypatch):
 
     with TestClient(app) as client:
         assert client.get("/auth/status").json() == {"auth_required": True}
-        assert client.get("/projects").status_code == 401
-        assert client.get("/projects", headers={"X-Review-Token": "wrong"}).status_code == 401
-        assert client.get("/projects", headers={"X-Review-Token": "secret-token-123"}).status_code == 200
-        assert client.get("/projects?token=secret-token-123").status_code == 200
+        assert client.get("/projects").status_code == 404
+        assert client.get("/projects/demo-proj/papers/p1").status_code == 401
+        assert client.get("/projects/demo-proj/papers/p1", headers={"X-Review-Token": "wrong"}).status_code == 401
+        assert client.get("/projects/demo-proj/papers/p1", headers={"X-Review-Token": "secret-token-123"}).status_code == 200
+        assert client.get("/projects/demo-proj/papers/p1?token=secret-token-123").status_code == 200
 
 
 def test_web_api_papers_files_audit_and_pdf(tmp_path: Path, monkeypatch):
@@ -67,11 +68,7 @@ def test_web_api_papers_files_audit_and_pdf(tmp_path: Path, monkeypatch):
 
     with TestClient(app) as client:
         assert client.get("/health").json() == {"status": "ok"}
-
-        projs = client.get("/projects").json()
-        assert len(projs) == 1
-        assert projs[0]["project_id"] == "demo-proj"
-        assert projs[0]["papers"][0]["title"] == "デモ論文タイトル"
+        assert client.get("/projects").status_code == 404
 
         detail = client.get("/projects/demo-proj/papers/p1").json()
         assert detail["pdf_available"] is True
@@ -145,3 +142,52 @@ def test_web_api_comments_lifecycle_and_replies(tmp_path: Path, monkeypatch):
 
         assert client.get("/projects/demo-proj/papers/p1/comments?status=open").json() == []
         assert len(client.get("/projects/demo-proj/papers/p1/comments?status=resolved").json()) == 1
+
+
+def test_web_api_forward_auth_paper_acl(tmp_path: Path, monkeypatch):
+    """X-Auth-Request-Email ヘッダによる論文単位のアクセス制御 (200 / 401 / 403) を検証"""
+    _setup_sample_workspace(tmp_path)
+    monkeypatch.delenv("REVIEW_ACCESS_TOKEN", raising=False)
+    monkeypatch.setenv("ENVIRONMENT", "production")
+
+    paper_yaml = tmp_path / "projects" / "demo-proj" / "papers" / "p1" / "paper.yaml"
+    paper_yaml.write_text(
+        "target:\n  society: IPSJ\nformat_constraints:\n  writing_phase: ideation\n  max_pages: 6\n"
+        "access:\n  allowed_emails:\n    - alice@example.com\n",
+        encoding="utf-8",
+    )
+
+    app = create_app(workspace_root=tmp_path, database_url=f"sqlite:///{tmp_path / 'rev.db'}")
+    with TestClient(app) as client:
+        # ヘッダなし -> 401
+        assert client.get("/projects/demo-proj/papers/p1").status_code == 401
+        # 未許可ユーザー -> 403
+        assert (
+            client.get(
+                "/projects/demo-proj/papers/p1",
+                headers={"X-Auth-Request-Email": "bob@example.com"},
+            ).status_code
+            == 403
+        )
+        assert (
+            client.get(
+                "/projects/demo-proj/papers/p1/comments",
+                headers={"X-Auth-Request-Email": "bob@example.com"},
+            ).status_code
+            == 403
+        )
+        # 許可ユーザー（大文字小文字無視） -> 200
+        assert (
+            client.get(
+                "/projects/demo-proj/papers/p1",
+                headers={"X-Auth-Request-Email": "Alice@Example.com"},
+            ).status_code
+            == 200
+        )
+        assert (
+            client.get(
+                "/projects/demo-proj/papers/p1/comments",
+                headers={"X-Auth-Request-Email": "Alice@Example.com"},
+            ).status_code
+            == 200
+        )
