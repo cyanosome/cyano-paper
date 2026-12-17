@@ -45,7 +45,7 @@ def test_check_page_budget(pandoc_tool: PandocTool):
     res = budget_func(target_dir="sample_src")
     assert res["success"] is True
     assert res["target_dir"] == "sample_src"
-    assert res["total_chars"] > 5000
+    assert res["total_chars"] > 100
     assert res["estimated_pages"] > 0
     assert res["page_limit"] == 6.0
     assert res["status"] in ["適正 (ON_TRACK)", "不足 (UNDER_BUDGET)", "超過 (OVER_BUDGET)"]

@@ -15,8 +15,96 @@ def repo_root() -> Path:
 
 
 @pytest.fixture
-def metrics_tool(repo_root: Path) -> MetricsTool:
-    return MetricsTool(workspace_root=repo_root)
+def metrics_tool(tmp_path: Path) -> MetricsTool:
+    ws = tmp_path / "metrics_ws"
+    (ws / "config").mkdir(parents=True)
+    (ws / "data").mkdir(parents=True)
+    (ws / "config" / "target_conf.yaml").write_text(
+        "target:\n  society: IPSJ\nevaluation:\n  active_experiment_id: exp_phase2_db_eval\n  experiments_db: data/experiments.db\n",
+        encoding="utf-8",
+    )
+    conn = sqlite3.connect(ws / "data" / "experiments.db")
+    conn.executescript(
+        """
+        CREATE TABLE experiments (
+            id TEXT PRIMARY KEY,
+            name TEXT NOT NULL,
+            target_dataset TEXT NOT NULL,
+            description TEXT,
+            created_at TEXT NOT NULL
+        );
+        CREATE TABLE benchmark_results (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            experiment_id TEXT NOT NULL,
+            method_name TEXT NOT NULL,
+            avg_latency_sec REAL NOT NULL,
+            latency_std REAL NOT NULL,
+            feasibility_rate REAL NOT NULL,
+            relevance_score REAL NOT NULL,
+            relevance_std REAL NOT NULL,
+            api_calls REAL NOT NULL
+        );
+        CREATE TABLE phase2_category_results (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            experiment_id TEXT NOT NULL,
+            category_id TEXT NOT NULL,
+            category_name TEXT NOT NULL,
+            condition_id TEXT NOT NULL,
+            method_name TEXT NOT NULL,
+            recall_at_5 REAL,
+            ndcg_at_5 REAL,
+            recall_at_10 REAL,
+            ndcg_at_10 REAL,
+            pvr_at_10 REAL,
+            ppc_at_10 REAL,
+            csr_at_10 REAL,
+            forbidden_at_10 INTEGER,
+            latency_med_ms REAL NOT NULL,
+            n_query REAL NOT NULL
+        );
+        CREATE TABLE phase2_pareto_results (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            experiment_id TEXT NOT NULL,
+            condition_id TEXT NOT NULL,
+            method_name TEXT NOT NULL,
+            prereq_satisfaction_rate REAL NOT NULL,
+            semantic_relevance_ndcg10 REAL NOT NULL,
+            latency_med_ms REAL NOT NULL,
+            role_description TEXT NOT NULL
+        );
+        INSERT INTO experiments VALUES ('exp_phase2_db_eval', 'Phase 2 Eval', 'test_ds', 'Phase 2', '2026-11-01T00:00:00Z');
+        """
+    )
+    pareto_rows = [
+        ("C1_vec", "C1_vec", 0.40, 0.610, 4.10, "Vector"),
+        ("C2_bm25", "C2_bm25", 0.35, 0.550, 2.20, "BM25"),
+        ("C3_graph", "C3_graph", 0.90, 0.520, 5.10, "Graph"),
+        ("C4_rrf", "C4_rrf", 0.85, 0.660, 7.20, "RRF"),
+        ("C5_neo4j_hybrid_graphrag", "C5_neo4j_hybrid_graphrag", 0.95, 0.689, 6.54, "Hybrid GraphRAG"),
+    ]
+    conn.executemany(
+        "INSERT INTO phase2_pareto_results (experiment_id, condition_id, method_name, prereq_satisfaction_rate, semantic_relevance_ndcg10, latency_med_ms, role_description) VALUES ('exp_phase2_db_eval', ?, ?, ?, ?, ?, ?)",
+        pareto_rows,
+    )
+    for cat_idx, cat_id in enumerate(["Cat1", "Cat2", "Cat3", "Cat4"], start=1):
+        for cond_id, method_name in [
+            ("C1_vec", "C1_vec"),
+            ("C2_bm25", "C2_bm25"),
+            ("C3_graph", "C3_graph"),
+            ("C4_rrf", "C4_rrf"),
+            ("C5_neo4j_hybrid_graphrag", "C5_neo4j_hybrid_graphrag"),
+        ]:
+            ndcg10 = 0.793 if (cat_id == "Cat3" and cond_id == "C5_neo4j_hybrid_graphrag") else 0.650
+            pvr10 = 0.017 if (cat_id == "Cat3" and cond_id == "C5_neo4j_hybrid_graphrag") else 0.050
+            ppc10 = None if (cat_id == "Cat1" and cond_id == "C5_neo4j_hybrid_graphrag") else 0.800
+            lat = 64.96 if (cat_id == "Cat1" and cond_id == "C5_neo4j_hybrid_graphrag") else 10.0
+            conn.execute(
+                "INSERT INTO phase2_category_results (experiment_id, category_id, category_name, condition_id, method_name, recall_at_5, ndcg_at_5, recall_at_10, ndcg_at_10, pvr_at_10, ppc_at_10, csr_at_10, forbidden_at_10, latency_med_ms, n_query) VALUES ('exp_phase2_db_eval', ?, ?, ?, ?, 0.6, 0.6, 0.75, ?, ?, ?, 0.8, 0, ?, 10.0)",
+                (cat_id, f"Category {cat_idx}", cond_id, method_name, ndcg10, pvr10, ppc10, lat),
+            )
+    conn.commit()
+    conn.close()
+    return MetricsTool(workspace_root=ws)
 
 
 def _get_tools(tool: MetricsTool) -> dict:
